@@ -9,7 +9,7 @@ import pytest
 from tests.fake_event import FakeGroupMessageEvent
 
 if TYPE_CHECKING:
-    from nonebot.adapters import Event
+    from nonebot.adapters import Bot, Event
     from nonebot.matcher import Matcher
     from nonebot_plugin_uninfo.model import Session as UninfoSession
 
@@ -77,6 +77,7 @@ async def test_bound_query_warns_only_for_unverified_account(
 
     await bound_query_handler(
         user=user,
+        bot=cast('Bot', SimpleNamespace(adapter=SimpleNamespace(get_name=lambda: 'Test'))),
         event=cast('Event', event),
         matcher=cast('Matcher', SimpleNamespace()),
         who='我',
