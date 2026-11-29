@@ -200,18 +200,23 @@ async def test_alias_command_lifecycle(
     assert await command_replies(other, 'iostats DTG --template v2') == [f'{alias_notice("DTG")}\n{OTHER_UID}']
     assert await command_sender(other, 'ioalias list ~未登记') == '用户名/ID不合法'
     assert set((await command_sender(manager, 'ioalias list renamed')).splitlines()) == {'dtg', 'second'}
-    assert set((await command_sender(manager, 'IO ALIAS list dtg')).splitlines()) == {'dtg', 'second'}
+    notice, listed = await command_replies(manager, 'IO ALIAS list dtg')
+    assert notice == alias_notice('dtg')
+    assert set(listed.splitlines()) == {'dtg', 'second'}
     assert await command_sender(manager, 'ioalias list ~dtg') == 'DTG'
     assert await command_sender(manager, f'ioalias list {UNRANKED_UID}') == '该玩家没有共用别名。'
     assert await command_sender(manager, f'ioalias add {OTHER_UID} renamed') == f'已保存 {OTHER_UID}。'
     assert await command_replies(other, f'iostats {OTHER_UID} --template v2') == [f'{alias_notice(OTHER_UID)}\n{UID}']
     assert await command_sender(other, f'iostats ~{OTHER_UID} --template v2') == OTHER_UID
-    listed = await command_sender(manager, f'ioalias list {OTHER_UID}')
+    notice, listed = await command_replies(manager, f'ioalias list {OTHER_UID}')
+    assert notice == alias_notice(OTHER_UID)
     assert set(listed.splitlines()) == {'dtg', 'second', OTHER_UID}
     assert await command_sender(manager, f'ioalias remove {OTHER_UID}') == f'已删除 {OTHER_UID}。'
     assert await command_sender(manager, 'ioalias add 我 renamed') == '已保存 我。'
     assert await command_sender(other, 'iostats 我 --template v2') == '未找到绑定信息'
-    assert '我' in (await command_sender(manager, 'ioalias list 我')).splitlines()
+    notice, listed = await command_replies(manager, 'ioalias list 我')
+    assert notice == alias_notice('我')
+    assert '我' in listed.splitlines()
     assert await command_sender(manager, 'ioalias remove 我') == '已删除 我。'
     assert await command_sender(other, 'ioalias remove DTG') == denied
     await allow_alias_management(other)

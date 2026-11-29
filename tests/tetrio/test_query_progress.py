@@ -16,6 +16,7 @@ def query_context(monkeypatch: pytest.MonkeyPatch) -> tuple[Bot, Event, AsyncMoc
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
 
     bot = MagicMock(spec=Bot)
+    bot.adapter = MagicMock()
     bot.adapter.get_name.return_value = 'Milky'
     event = MagicMock(spec=Event)
     target = SimpleNamespace(private=False, channel=False)
