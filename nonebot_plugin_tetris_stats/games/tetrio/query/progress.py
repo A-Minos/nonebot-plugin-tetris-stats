@@ -1,5 +1,5 @@
-from asyncio import Event as AsyncEvent
 from asyncio import CancelledError, create_task, get_running_loop, timeout, timeout_at
+from asyncio import Event as AsyncEvent
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
