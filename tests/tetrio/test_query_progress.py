@@ -83,3 +83,14 @@ async def test_alias_match_leaves_handshake_on_original_message(
     bot, event, reaction = query_context
     await progress.mark_alias_match(bot, event)
     reaction.assert_awaited_once_with('78', event=event, bot=bot, delete=False)
+
+
+async def test_alias_match_skips_private(
+    query_context: tuple[Bot, Event, AsyncMock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+
+    bot, event, reaction = query_context
+    monkeypatch.setattr(progress, 'get_target', MagicMock(return_value=SimpleNamespace(private=True, channel=False)))
+    await progress.mark_alias_match(bot, event)
+    reaction.assert_not_awaited()
