@@ -19,7 +19,7 @@ from ....utils.exception import FallbackError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
-from ..alias import resolve_player_target
+from ..alias import resolve_player
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
@@ -96,7 +96,7 @@ async def _(  # noqa: PLR0913, PLR0917
         command_args.append(f'--template {template}')
     if compare is not None:
         command_args.append(f'--compare {compare}')
-    alias = None
+    alias_match = False
     warning: UniMessage = UniMessage()
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
@@ -114,7 +114,7 @@ async def _(  # noqa: PLR0913, PLR0917
                 if not bind.verify:
                     warning = UniMessage.i18n(Lang.interaction.warning.unverified)
             else:
-                player, alias = await resolve_player_target(who, session)
+                player, alias_match = await resolve_player(who)
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
@@ -125,5 +125,5 @@ async def _(  # noqa: PLR0913, PLR0917
             warning += '\n'
         await (warning + result).send()
         if progress is not None:
-            progress.mark_sent(alias_match=alias is not None)
+            progress.mark_sent(alias_match=alias_match)
         await matcher.finish()

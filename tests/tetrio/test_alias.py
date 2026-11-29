@@ -144,10 +144,6 @@ def command_sender(command_replies: 'Dispatch') -> 'Sender':
     return run
 
 
-def alias_notice(alias: str) -> str:
-    return f'当前正在查询别名 "{alias}"\n要查询同名的 TETR.IO 玩家，请加 ~ 前缀：~{alias}'  # noqa: RUF001
-
-
 async def allow_alias_management(user_id: int) -> None:
     from arclet.cithun import Permission  # type: ignore[import-untyped]  # noqa: PLC0415
     from nonebot_plugin_permission import system  # type: ignore[import-untyped]  # noqa: PLC0415
@@ -157,12 +153,6 @@ async def allow_alias_management(user_id: int) -> None:
     user = await get_user(SupportScope.qq_client, str(user_id))
     subject = await system.get_or_create_user(f'user:{user.id}', user.name)
     await system.assign(subject, 'tetris.TETRIO.alias.*', Permission.VISIT | Permission.AVAILABLE)
-
-
-def assert_alias_list_replies(replies: list[str], alias: str, expected: set[str]) -> None:
-    notice, listed = replies
-    assert notice == alias_notice(alias)
-    assert set(listed.splitlines()) == expected
 
 
 async def test_alias_command_lifecycle(
@@ -194,19 +184,21 @@ async def test_alias_command_lifecycle(
     assert await command_replies(other, 'iostats DTG --template v2') == [OTHER_UID]
     assert await command_sender(other, 'ioalias list ~未登记') == '用户名/ID不合法'
     assert set((await command_sender(manager, 'ioalias list renamed')).splitlines()) == {'dtg', 'second'}
-    assert_alias_list_replies(await command_replies(manager, 'IO ALIAS list dtg'), 'dtg', {'dtg', 'second'})
+    assert set((await command_sender(manager, 'IO ALIAS list dtg')).splitlines()) == {'dtg', 'second'}
     assert await command_sender(manager, 'ioalias list ~dtg') == 'DTG'
     assert await command_sender(manager, f'ioalias list {UNRANKED_UID}') == '该玩家没有共用别名。'
     assert await command_sender(manager, f'ioalias add {OTHER_UID} renamed') == f'已保存 {OTHER_UID}。'
     assert await command_replies(other, f'iostats {OTHER_UID} --template v2') == [UID]
     assert await command_sender(other, f'iostats ~{OTHER_UID} --template v2') == OTHER_UID
-    assert_alias_list_replies(
-        await command_replies(manager, f'ioalias list {OTHER_UID}'), OTHER_UID, {'dtg', 'second', OTHER_UID}
-    )
+    assert set((await command_sender(manager, f'ioalias list {OTHER_UID}')).splitlines()) == {
+        'dtg',
+        'second',
+        OTHER_UID,
+    }
     assert await command_sender(manager, f'ioalias remove {OTHER_UID}') == f'已删除 {OTHER_UID}。'
     assert await command_sender(manager, 'ioalias add 我 renamed') == '已保存 我。'
     assert await command_sender(other, 'iostats 我 --template v2') == '未找到绑定信息'
-    assert_alias_list_replies(await command_replies(manager, 'ioalias list 我'), '我', {'dtg', 'second', '我'})
+    assert set((await command_sender(manager, 'ioalias list 我')).splitlines()) == {'dtg', 'second', '我'}
     assert await command_sender(manager, 'ioalias remove 我') == '已删除 我。'
     assert await command_sender(other, 'ioalias remove DTG') == denied
     await allow_alias_management(other)
@@ -329,7 +321,7 @@ async def test_alias_add_rejects_tilde(command_sender: 'Sender', tetrio_http: 'R
 
 @pytest.mark.parametrize('command', ['iorecord40l', 'iorecordblitz'])
 async def test_record_queries_resolve_chinese_aliases(
-    command_sender: 'Sender', command_replies: 'Dispatch', tetrio_http: 'Responses', command: str
+    command_sender: 'Sender', tetrio_http: 'Responses', command: str
 ) -> None:
     manager = next(MESSAGES)
     await allow_alias_management(manager)
@@ -337,10 +329,7 @@ async def test_record_queries_resolve_chinese_aliases(
     tetrio_http[f'/api/users/{UID}'] = success('renamed', UID)
     alias = f'阿块{manager}'
     assert await command_sender(manager, f'ioalias add {alias} renamed') == f'已保存 {alias}。'
-    assert await command_replies(manager, f'{command} {alias}') == [
-        alias_notice(alias),
-        str(MessageSegment.image(UID.encode())),
-    ]
+    assert await command_sender(manager, f'{command} {alias}') == str(MessageSegment.image(UID.encode()))
     assert await command_sender(manager, f'{command} 不存在的玩家') == '用户名/ID不合法'
 
 
@@ -352,7 +341,7 @@ async def alias_sessions(
     from nonebot_plugin_uninfo import orm as uninfo_orm  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats import db  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio import alias, query  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import alias  # noqa: PLC0415
 
     engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "aliases.db"}')
 
@@ -367,7 +356,6 @@ async def alias_sessions(
             await connection.run_sync(Model.metadata.create_all)
         sessions = async_sessionmaker(engine)
         monkeypatch.setattr(alias, 'get_session', sessions)
-        monkeypatch.setattr(query, 'get_session', sessions)
         # Keep concurrent session and trigger writes off the shared in-memory SQLite connection.
         monkeypatch.setattr(uninfo_orm, 'get_session', sessions)
         monkeypatch.setattr(db, 'get_session', sessions)

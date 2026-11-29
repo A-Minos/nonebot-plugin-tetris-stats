@@ -1,7 +1,4 @@
-from typing import TYPE_CHECKING, Annotated, TypeAlias
-
 from arclet.alconna import Arg
-from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -12,34 +9,20 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
-from ...utils.exception import MessageFormatError, NeedCatchError
+from ...utils.exception import NeedCatchError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
 
-if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
 
-
-async def resolve_player_target(who: str, session: 'AsyncSession') -> tuple[Player, str | None]:
-    if not who.startswith('~') and (entry := await session.get(TETRIOPlayerAlias, who)) is not None:
-        return get_player(entry.uid), who
-    return get_player(who.removeprefix('~')), None
-
-
-async def resolve_player(who: str) -> Player:
-    try:
+async def resolve_player(who: str) -> tuple[Player, bool]:
+    if not who.startswith('~'):
         async with get_session() as session:
-            player, alias = await resolve_player_target(who, session)
-    except MessageFormatError as error:
-        await UniMessage(error.render()).finish()
-    if alias is not None:
-        await UniMessage.i18n(Lang.alias.resolving, alias=alias).send()
-    return player
-
-
-PlayerDep: TypeAlias = Annotated[Player, Depends(resolve_player)]
+            entry = await session.get(TETRIOPlayerAlias, who)
+        if entry is not None:
+            return get_player(entry.uid), True
+    return get_player(who.removeprefix('~')), False
 
 
 command.add(
@@ -106,7 +89,8 @@ async def _(alias: str, event_session: Uninfo):
 
 
 @assign('TETRIO.alias.list')
-async def _(player: PlayerDep, event_session: Uninfo):
+async def _(who: str, event_session: Uninfo):
+    player, _ = await resolve_player(who)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,

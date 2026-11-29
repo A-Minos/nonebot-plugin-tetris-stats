@@ -25,7 +25,7 @@ from ....utils.render.schemas.v2.tetrio.record.base import Finesse, Max, Mini, R
 from ....utils.render.schemas.v2.tetrio.record.sprint import Record
 from ....utils.typedefs import Me
 from .. import alc, assign
-from ..alias import PlayerDep
+from ..alias import resolve_player
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
@@ -75,10 +75,11 @@ async def _(  # noqa: PLR0913, PLR0917
 @assign('TETRIO.record.sprint')
 async def _(
     event_session: Uninfo,
-    player: PlayerDep,
+    who: str,
     record_type: RecordType | None = None,
     index: int | None = None,
 ):
+    player, _ = await resolve_player(who)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,

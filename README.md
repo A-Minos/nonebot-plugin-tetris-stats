@@ -78,6 +78,7 @@ pip install nonebot-plugin-tetris-stats
 ## ♿️ 使用
 
 - 参考 NoneBot2 文档 [加载插件](https://nonebot.dev/docs/tutorial/create-plugin#%E5%8A%A0%E8%BD%BD%E6%8F%92%E4%BB%B6)
+- `iostats`、`iorecord40l`、`iorecordblitz` 和 `ioalias list` 命中共用别名时直接返回结果。加 `~` 前缀可跳过别名，按 TETR.IO 用户名或 UID 查询。
 
 ## 🎉 鸣谢
 
