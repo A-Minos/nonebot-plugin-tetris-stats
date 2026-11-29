@@ -443,7 +443,9 @@ async def test_alias_for_unranked_player_stays_out_of_rank_index(
         command_sender(manager, f'ioalias add unranked {UNRANKED_UID}'), rank.get_tetra_league_data()
     )
     assert saved == '已保存 unranked。'
-    assert await command_replies(manager, 'iostats unranked --template v2') == [f'{alias_notice("unranked")}\n{UNRANKED_UID}']
+    assert await command_replies(manager, 'iostats unranked --template v2') == [
+        f'{alias_notice("unranked")}\n{UNRANKED_UID}'
+    ]
 
     async with alias_sessions() as session:
         stored = (await session.scalars(select(TETRIOPlayerAlias))).one()
