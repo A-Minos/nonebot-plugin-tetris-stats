@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from nonebot.adapters import Bot
 from nonebot.matcher import Matcher
@@ -11,6 +12,9 @@ from ..i18n import Lang
 from ..permission import command_permission
 from ..utils.exception import NeedCatchError
 from ..utils.help import HelpImageExtension, StructuredHelpFormatter
+
+if TYPE_CHECKING:
+    from nonebot.internal.params import DependsInner
 
 command: Alconna = Alconna(
     ['tetris-stats', 'tstats'],
@@ -34,9 +38,12 @@ alc = on_alconna(
 )
 
 
-def assign(path: str, *, default_available: bool = True) -> Callable[[T_Handler], T_Handler]:
+def assign(
+    path: str, *, default_available: bool = True, parameterless: tuple['DependsInner', ...] = ()
+) -> Callable[[T_Handler], T_Handler]:
     game, command_name = path.split('.', maxsplit=1)
-    return alc.assign(path, parameterless=command_permission(game, command_name, default_available=default_available))
+    permission = command_permission(game, command_name, default_available=default_available)
+    return alc.assign(path, parameterless=(*permission, *parameterless))
 
 
 def add_block_handlers(handler: Callable[[T_Handler], T_Handler]) -> None:

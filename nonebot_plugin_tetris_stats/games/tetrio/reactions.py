@@ -1,20 +1,18 @@
 from asyncio import get_running_loop, timeout, wait
-from typing import TYPE_CHECKING, Annotated, TypeAlias
+from typing import TYPE_CHECKING
 
 from nonebot import get_driver, logger
 from nonebot.adapters import Bot, Event
-from nonebot.exception import FinishedException
 from nonebot.message import run_postprocessor
 from nonebot.params import Depends
 from nonebot.typing import T_State
 from nonebot_plugin_alconna.uniseg import get_target, message_reaction
 
+from .target import query_target_status
+
 if TYPE_CHECKING:
     from asyncio import Future
     from collections.abc import AsyncGenerator
-    from typing import NoReturn
-
-    from nonebot_plugin_alconna.uniseg import UniMessage
 
 _DELAY = 1.5
 _REACTION_TIMEOUT = 1.0
@@ -24,18 +22,7 @@ _SUCCESS_FACE = '478'
 _FAILURE_FACE = '479'
 _ALIAS_MATCH_FACE = '269'
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
-_STATE_KEY = 'tetris_stats.query_reply'
-
-
-class QueryReply:
-    def __init__(self) -> None:
-        self.completed: Future[tuple[str, ...]] = get_running_loop().create_future()
-        self.result: tuple[str, ...] = (_FAILURE_FACE,)
-
-    async def finish(self, message: 'UniMessage', *, alias_match: bool = False) -> 'NoReturn':
-        await message.send()
-        self.result = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if alias_match else (_SUCCESS_FACE,)
-        raise FinishedException
+_STATE_KEY = 'tetris_stats.tetrio.query_reactions'
 
 
 async def _set_reaction(bot: Bot, event: Event, face: str, *, delete: bool) -> bool:
@@ -81,27 +68,34 @@ def _can_react(bot: Bot, event: Event) -> bool:
     return not target.private and not target.channel
 
 
-async def _query_reply(bot: Bot, event: Event, state: T_State) -> 'AsyncGenerator[QueryReply]':
-    reply = QueryReply()
+async def _start_query_reactions(bot: Bot, event: Event, state: T_State) -> 'AsyncGenerator[None]':
     if not _can_react(bot, event):
-        yield reply
+        yield
         return
 
-    state[_STATE_KEY] = reply
-    get_driver().task_group.start_soon(_run_reactions, bot, event, reply.completed)
+    completed: Future[tuple[str, ...]] = get_running_loop().create_future()
+    state[_STATE_KEY] = completed
+    get_driver().task_group.start_soon(_run_reactions, bot, event, completed)
     try:
-        yield reply
+        yield
     finally:
         # If dispatch was cancelled before postprocessing, clear progress without leaving a final face.
-        if not reply.completed.done():
-            reply.completed.set_result(())
+        if not completed.done():
+            completed.set_result(())
 
 
-QueryReplyDep: TypeAlias = Annotated[QueryReply, Depends(_query_reply)]
+query_reactions = (Depends(_start_query_reactions),)
 
 
 @run_postprocessor
-async def _(state: T_State) -> None:
-    reply: QueryReply | None = state.get(_STATE_KEY)
-    if reply is not None and not reply.completed.done():
-        reply.completed.set_result(reply.result)
+async def _(state: T_State, exception: Exception | None) -> None:
+    completed: Future[tuple[str, ...]] | None = state.get(_STATE_KEY)
+    if completed is None:
+        return
+    target_status = query_target_status(state)
+    faces: tuple[str, ...]
+    if exception is not None or target_status == 'unbound':
+        faces = (_FAILURE_FACE,)
+    else:
+        faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if target_status == 'alias' else (_SUCCESS_FACE,)
+    completed.set_result(faces)

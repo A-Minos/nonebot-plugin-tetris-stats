@@ -341,7 +341,7 @@ async def alias_sessions(
     from nonebot_plugin_uninfo import orm as uninfo_orm  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats import db  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio import alias  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import alias, target  # noqa: PLC0415
 
     engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "aliases.db"}')
 
@@ -356,6 +356,7 @@ async def alias_sessions(
             await connection.run_sync(Model.metadata.create_all)
         sessions = async_sessionmaker(engine)
         monkeypatch.setattr(alias, 'get_session', sessions)
+        monkeypatch.setattr(target, 'get_session', sessions)
         # Keep concurrent session and trigger writes off the shared in-memory SQLite connection.
         monkeypatch.setattr(uninfo_orm, 'get_session', sessions)
         monkeypatch.setattr(db, 'get_session', sessions)

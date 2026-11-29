@@ -3,17 +3,14 @@ from contextlib import suppress
 from datetime import timedelta
 from hashlib import md5
 
-from nonebot.adapters import Event
 from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import At, Option
 from nonebot_plugin_alconna.uniseg import UniMessage
-from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
-from nonebot_plugin_user import get_user
 from yarl import URL
 
-from ....db import query_bind_info, trigger
+from ....db import trigger
 from ....i18n import Lang
 from ....utils.exception import RecordNotFoundError, RequestError
 from ....utils.host import get_self_netloc
@@ -23,13 +20,12 @@ from ....utils.render import render_image
 from ....utils.render.schemas.base import Avatar
 from ....utils.render.schemas.v2.tetrio.record.base import Finesse, Max, Mini, RecordQuery, Statistic, Tspins, User
 from ....utils.render.schemas.v2.tetrio.record.sprint import Record
-from ....utils.typedefs import Me
 from .. import alc, assign
-from ..alias import resolve_player
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
-from ..reply import QueryReplyDep
+from ..reactions import query_reactions
+from ..target import resolve_query_target
 from . import command
 
 command.add(Option('--40l', dest='sprint', help_text=Lang.command.tetrio.record.options.sprint.help.cast()))
@@ -41,48 +37,14 @@ alc.shortcut(
 )
 
 
-@assign('TETRIO.record.sprint')
-async def _(  # noqa: PLR0913, PLR0917
-    event: Event,
-    matcher: Matcher,
-    reply: QueryReplyDep,
-    who: At | Me,
-    event_session: Uninfo,
-    record_type: RecordType | None = None,
-    index: int | None = None,
-):
-    async with trigger(
-        session_persist_id=await get_session_persist_id(event_session),
-        game_platform=GAME_TYPE,
-        command_type='record',
-        command_args=['--40l']
-        + ([f'--type {record_type.value}'] if record_type is not None else [])
-        + ([f'--index {index}'] if index is not None else []),
-    ):
-        async with get_session() as session:
-            bind = await query_bind_info(
-                session=session,
-                user=await get_user(event_session.scope, who.target if isinstance(who, At) else event.get_user_id()),
-                game_platform=GAME_TYPE,
-            )
-        if bind is None:
-            await matcher.finish(Lang.bind.not_found())
-        player = Player(user_id=bind.game_account, trust=True)
-        await reply.finish(
-            (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage())
-            + UniMessage.image(raw=await make_sprint_image(player, record_type, index))
-        )
-
-
-@assign('TETRIO.record.sprint')
+@assign('TETRIO.record.sprint', parameterless=query_reactions)
 async def _(
+    matcher: Matcher,
+    who: At | str,
     event_session: Uninfo,
-    reply: QueryReplyDep,
-    who: str,
     record_type: RecordType | None = None,
     index: int | None = None,
 ):
-    player, alias_match = await resolve_player(who)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -91,9 +53,8 @@ async def _(
         + ([f'--type {record_type.value}'] if record_type is not None else [])
         + ([f'--index {index}'] if index is not None else []),
     ):
-        await reply.finish(
-            UniMessage.image(raw=await make_sprint_image(player, record_type, index)), alias_match=alias_match
-        )
+        player, warning = await resolve_query_target(who, event_session, matcher)
+        await (warning + UniMessage.image(raw=await make_sprint_image(player, record_type, index))).finish()
 
 
 async def make_sprint_image(

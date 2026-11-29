@@ -1,4 +1,5 @@
 from arclet.alconna import Arg
+from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import Args, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -14,17 +15,8 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reply import QueryReplyDep
-
-
-async def resolve_player(who: str) -> tuple[Player, bool]:
-    if not who.startswith('~'):
-        async with get_session() as session:
-            entry = await session.get(TETRIOPlayerAlias, who)
-        if entry is not None:
-            return get_player(entry.uid), True
-    return get_player(who.removeprefix('~')), False
-
+from .reactions import query_reactions
+from .target import resolve_player
 
 command.add(
     Subcommand(
@@ -89,9 +81,9 @@ async def _(alias: str, event_session: Uninfo):
         await UniMessage(Lang.alias.removed(alias=alias)).finish()
 
 
-@assign('TETRIO.alias.list')
-async def _(who: str, event_session: Uninfo, reply: QueryReplyDep):
-    player, alias_match = await resolve_player(who)
+@assign('TETRIO.alias.list', parameterless=query_reactions)
+async def _(who: str, matcher: Matcher, event_session: Uninfo):
+    player = await resolve_player(who, matcher)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -101,4 +93,4 @@ async def _(who: str, event_session: Uninfo, reply: QueryReplyDep):
         uid = player.user_id or (await player.user).ID
         async with get_session() as session:
             aliases = (await session.scalars(select(TETRIOPlayerAlias.alias).where(TETRIOPlayerAlias.uid == uid))).all()
-        await reply.finish(UniMessage('\n'.join(aliases) if aliases else Lang.alias.empty()), alias_match=alias_match)
+        await UniMessage('\n'.join(aliases) if aliases else Lang.alias.empty()).finish()

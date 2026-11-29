@@ -25,8 +25,7 @@ async def test_bound_query_warns_only_for_unverified_account(
 
     from nonebot_plugin_tetris_stats.db.models import Bind  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games import alc  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio.reply import QueryReply  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import query, target  # noqa: PLC0415
 
     verified, expects_warning = case
     bind = Bind(user_id=1, game_platform='IO', game_account='tester', verify=verified)
@@ -45,6 +44,9 @@ async def test_bound_query_warns_only_for_unverified_account(
     async def fake_get_session_persist_id(_: object) -> int:
         return 1
 
+    async def fake_get_user(*_: object) -> User:
+        return user
+
     async def fake_query_bind_info(**_: object) -> Bind:
         return bind
 
@@ -60,7 +62,9 @@ async def test_bound_query_warns_only_for_unverified_account(
     monkeypatch.setattr(query, 'trigger', fake_trigger)
     monkeypatch.setattr(query, 'get_session', fake_get_session)
     monkeypatch.setattr(query, 'get_session_persist_id', fake_get_session_persist_id)
-    monkeypatch.setattr(query, 'query_bind_info', fake_query_bind_info)
+    monkeypatch.setattr(target, 'get_session', fake_get_session)
+    monkeypatch.setattr(target, 'get_user', fake_get_user)
+    monkeypatch.setattr(target, 'query_bind_info', fake_query_bind_info)
     monkeypatch.setattr(query, 'resolve_compare_delta', fake_resolve_compare_delta)
     monkeypatch.setattr(query, 'make_query_result', fake_make_query_result)
     monkeypatch.setattr(UniMessage, 'send', capture_send)
@@ -70,10 +74,9 @@ async def test_bound_query_warns_only_for_unverified_account(
     with pytest.raises(FinishedException):
         await bound_query_handler(
             user=user,
-            reply=QueryReply(),
             matcher=cast('Matcher', SimpleNamespace(finish=AsyncMock())),
             who='我',
-            event_session=cast('UninfoSession', SimpleNamespace(scope='qq')),
+            event_session=cast('UninfoSession', SimpleNamespace(scope='qq', user=SimpleNamespace(id='1'))),
             template='v2',
         )
 
