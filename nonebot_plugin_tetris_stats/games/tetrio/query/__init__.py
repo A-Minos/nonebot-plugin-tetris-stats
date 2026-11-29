@@ -20,12 +20,12 @@ from ....utils.exception import FallbackError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
-from ..alias import PlayerTargetDep
+from ..alias import resolve_player_target
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
 from ..typedefs import Template
-from .progress import mark_alias_match, query_progress
+from .progress import query_progress
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
 
@@ -100,11 +100,14 @@ async def _(  # noqa: PLR0913, PLR0917
         command_args.append(f'--template {template}')
     if compare is not None:
         command_args.append(f'--compare {compare}')
-    async with trigger(
-        session_persist_id=await get_session_persist_id(event_session),
-        game_platform=GAME_TYPE,
-        command_type='query',
-        command_args=command_args,
+    async with (
+        query_progress(bot, event) as feedback,
+        trigger(
+            session_persist_id=await get_session_persist_id(event_session),
+            game_platform=GAME_TYPE,
+            command_type='query',
+            command_args=command_args,
+        ),
     ):
         async with get_session() as session:
             bind = await query_bind_info(
@@ -120,12 +123,13 @@ async def _(  # noqa: PLR0913, PLR0917
         if bind is None:
             await matcher.finish(Lang.bind.not_found())
         player = Player(user_id=bind.game_account, trust=True)
-        async with query_progress(bot, event):
-            result = await make_query_result(player, template or 'v1', compare_delta)
-            warning = UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()
-            if not bind.verify and not result.has(Image):
-                warning += '\n'
-            await (warning + result).finish()
+        result = await make_query_result(player, template or 'v1', compare_delta)
+        warning = UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()
+        if not bind.verify and not result.has(Image):
+            warning += '\n'
+        await (warning + result).send()
+        feedback.success = True
+        await matcher.finish()
 
 
 @assign('TETRIO.query')
@@ -135,7 +139,7 @@ async def _(  # noqa: PLR0913, PLR0917
     event: Event,
     matcher: Matcher,
     event_session: Uninfo,
-    target: PlayerTargetDep,
+    who: str,
     template: Template | None = None,
     compare: timedelta | None = None,
 ):
@@ -144,22 +148,24 @@ async def _(  # noqa: PLR0913, PLR0917
         command_args.append(f'--template {template}')
     if compare is not None:
         command_args.append(f'--compare {compare}')
-    async with trigger(
-        session_persist_id=await get_session_persist_id(event_session),
-        game_platform=GAME_TYPE,
-        command_type='query',
-        command_args=command_args,
+    async with (
+        query_progress(bot, event) as feedback,
+        trigger(
+            session_persist_id=await get_session_persist_id(event_session),
+            game_platform=GAME_TYPE,
+            command_type='query',
+            command_args=command_args,
+        ),
     ):
+        player, alias = await resolve_player_target(who)
         async with get_session() as session:
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        player, alias = target
-        async with query_progress(bot, event):
-            result = await make_query_result(player, template or 'v1', compare_delta)
-            await result.send()
-        if alias is not None:
-            await mark_alias_match(bot, event)
+        result = await make_query_result(player, template or 'v1', compare_delta)
+        await result.send()
+        feedback.success = True
+        feedback.alias_match = alias is not None
         await matcher.finish()

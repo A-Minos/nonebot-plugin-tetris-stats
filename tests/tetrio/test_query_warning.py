@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -58,7 +59,7 @@ async def test_bound_query_warns_only_for_unverified_account(
     async def fake_make_query_result(*_: object) -> UniMessage:
         return UniMessage('result')
 
-    async def capture_finish(self: UniMessage, *_: object, **__: object) -> None:
+    async def capture_send(self: UniMessage, *_: object, **__: object) -> None:
         sent.append(self)
 
     monkeypatch.setattr(query, 'trigger', fake_trigger)
@@ -79,7 +80,7 @@ async def test_bound_query_warns_only_for_unverified_account(
         user=user,
         bot=cast('Bot', SimpleNamespace(adapter=SimpleNamespace(get_name=lambda: 'Test'))),
         event=cast('Event', event),
-        matcher=cast('Matcher', SimpleNamespace()),
+        matcher=cast('Matcher', SimpleNamespace(finish=AsyncMock())),
         who='我',
         event_session=cast('UninfoSession', SimpleNamespace(scope='qq')),
         template='v2',

@@ -7,7 +7,6 @@ from inspect import unwrap
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient, MockTransport, Request, Response
@@ -290,8 +289,6 @@ async def test_iostats_alias_sends_one_result(
         return UniMessage.image(raw=(await player.user).ID.encode())
 
     monkeypatch.setattr(query, 'make_query_result', render_image)
-    mark_alias = AsyncMock()
-    monkeypatch.setattr(query, 'mark_alias_match', mark_alias)
     alias = 'aliasprobe'
     user_id = next(MESSAGES)
     tetrio_http['/api/users/renamed'] = success('renamed', UID)
@@ -305,7 +302,6 @@ async def test_iostats_alias_sends_one_result(
     assert await command_replies(user_id, f'iostats ~{alias} --template v2') == [
         str(MessageSegment.image(OTHER_UID.encode())),
     ]
-    mark_alias.assert_awaited_once()
 
     error = '模拟查询失败'
 
@@ -314,7 +310,6 @@ async def test_iostats_alias_sends_one_result(
 
     monkeypatch.setattr(query, 'make_query_result', fail_render)
     assert await command_replies(user_id, f'iostats {alias} --template v2') == [error]
-    mark_alias.assert_awaited_once()
 
 
 @pytest.mark.parametrize('alias', ['gg', '阿～块', 'a_very_long_player_alias'])  # noqa: RUF001

@@ -26,16 +26,27 @@ def query_context(monkeypatch: pytest.MonkeyPatch) -> tuple[Bot, Event, AsyncMoc
     return bot, event, reaction
 
 
-async def test_fast_query_does_not_react(query_context: tuple[Bot, Event, AsyncMock]) -> None:
+@pytest.mark.parametrize('alias_match', [False, True])
+async def test_fast_query_leaves_only_terminal_reactions(
+    query_context: tuple[Bot, Event, AsyncMock], alias_match: bool
+) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
 
     bot, event, reaction = query_context
-    async with progress.query_progress(bot, event):
-        pass
-    reaction.assert_not_awaited()
+    async with progress.query_progress(bot, event) as feedback:
+        feedback.success = True
+        feedback.alias_match = alias_match
+    expected = [
+        call('307', event=event, bot=bot, delete=False),
+        call('307', event=event, bot=bot, delete=True),
+        call('478', event=event, bot=bot, delete=False),
+    ]
+    if alias_match:
+        expected.append(call('269', event=event, bot=bot, delete=False))
+    assert reaction.await_args_list == expected
 
 
-async def test_slow_query_clears_reaction_on_error(
+async def test_slow_query_clears_progress_and_marks_error(
     query_context: tuple[Bot, Event, AsyncMock], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
@@ -43,54 +54,47 @@ async def test_slow_query_clears_reaction_on_error(
     bot, event, reaction = query_context
     posted = AsyncEvent()
     monkeypatch.setattr(progress, '_DELAY', 0.0)
-    reaction.side_effect = lambda *_args, **_kwargs: posted.set()
+
+    def note_waiting(face: str, *, delete: bool, **_kwargs: object) -> None:
+        if face == '373' and not delete:
+            posted.set()
+
+    reaction.side_effect = note_waiting
     error = 'query failed'
     with pytest.raises(ValueError, match=error):
         async with progress.query_progress(bot, event):
             await wait_for(posted.wait(), 1)
             raise ValueError(error)
     assert reaction.await_args_list == [
+        call('307', event=event, bot=bot, delete=False),
+        call('307', event=event, bot=bot, delete=True),
         call('373', event=event, bot=bot, delete=False),
         call('373', event=event, bot=bot, delete=True),
+        call('479', event=event, bot=bot, delete=False),
     ]
 
 
-async def test_reaction_failure_does_not_fail_query(
-    query_context: tuple[Bot, Event, AsyncMock], monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_reaction_failure_does_not_fail_query(query_context: tuple[Bot, Event, AsyncMock]) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
 
     bot, event, reaction = query_context
-    attempted = AsyncEvent()
-    error = 'bridge unavailable'
-
-    def fail(*_args: object, **_kwargs: object) -> None:
-        attempted.set()
-        raise RuntimeError(error)
-
-    monkeypatch.setattr(progress, '_DELAY', 0.0)
-    reaction.side_effect = fail
-    async with progress.query_progress(bot, event):
-        await wait_for(attempted.wait(), 1)
-    reaction.assert_awaited_once_with('373', event=event, bot=bot, delete=False)
+    reaction.side_effect = RuntimeError('bridge unavailable')
+    async with progress.query_progress(bot, event) as feedback:
+        feedback.success = True
+    assert reaction.await_args_list == [
+        call('307', event=event, bot=bot, delete=False),
+        call('478', event=event, bot=bot, delete=False),
+    ]
 
 
-async def test_alias_match_marks_original_message(
-    query_context: tuple[Bot, Event, AsyncMock],
-) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
-
-    bot, event, reaction = query_context
-    await progress.mark_alias_match(bot, event)
-    reaction.assert_awaited_once_with('269', event=event, bot=bot, delete=False)
-
-
-async def test_alias_match_skips_private(
+async def test_query_skips_reactions_for_private_chat(
     query_context: tuple[Bot, Event, AsyncMock], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
 
     bot, event, reaction = query_context
     monkeypatch.setattr(progress, 'get_target', MagicMock(return_value=SimpleNamespace(private=True, channel=False)))
-    await progress.mark_alias_match(bot, event)
+    async with progress.query_progress(bot, event) as feedback:
+        feedback.success = True
+        feedback.alias_match = True
     reaction.assert_not_awaited()

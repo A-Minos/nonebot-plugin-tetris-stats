@@ -40,7 +40,6 @@ async def resolve_player(who: str) -> Player:
 
 
 PlayerDep: TypeAlias = Annotated[Player, Depends(resolve_player)]
-PlayerTargetDep: TypeAlias = Annotated[tuple[Player, str | None], Depends(resolve_player_target)]
 
 
 command.add(
