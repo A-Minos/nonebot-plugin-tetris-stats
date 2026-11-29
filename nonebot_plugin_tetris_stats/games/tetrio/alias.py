@@ -14,6 +14,7 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
+from .reply import QueryReplyDep
 
 
 async def resolve_player(who: str) -> tuple[Player, bool]:
@@ -89,8 +90,8 @@ async def _(alias: str, event_session: Uninfo):
 
 
 @assign('TETRIO.alias.list')
-async def _(who: str, event_session: Uninfo):
-    player, _ = await resolve_player(who)
+async def _(who: str, event_session: Uninfo, reply: QueryReplyDep):
+    player, alias_match = await resolve_player(who)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -100,4 +101,4 @@ async def _(who: str, event_session: Uninfo):
         uid = player.user_id or (await player.user).ID
         async with get_session() as session:
             aliases = (await session.scalars(select(TETRIOPlayerAlias.alias).where(TETRIOPlayerAlias.uid == uid))).all()
-        await UniMessage('\n'.join(aliases) if aliases else Lang.alias.empty()).finish()
+        await reply.finish(UniMessage('\n'.join(aliases) if aliases else Lang.alias.empty()), alias_match=alias_match)

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Annotated, TypeAlias
 
 from nonebot import get_driver, logger
 from nonebot.adapters import Bot, Event
+from nonebot.exception import FinishedException
 from nonebot.message import run_postprocessor
 from nonebot.params import Depends
 from nonebot.typing import T_State
@@ -11,6 +12,9 @@ from nonebot_plugin_alconna.uniseg import get_target, message_reaction
 if TYPE_CHECKING:
     from asyncio import Future
     from collections.abc import AsyncGenerator
+    from typing import NoReturn
+
+    from nonebot_plugin_alconna.uniseg import UniMessage
 
 _DELAY = 1.5
 _REACTION_TIMEOUT = 1.0
@@ -20,16 +24,18 @@ _SUCCESS_FACE = '478'
 _FAILURE_FACE = '479'
 _ALIAS_MATCH_FACE = '269'
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
-_STATE_KEY = 'tetris_stats.query_progress'
+_STATE_KEY = 'tetris_stats.query_reply'
 
 
-class _QueryProgress:
+class QueryReply:
     def __init__(self) -> None:
         self.completed: Future[tuple[str, ...]] = get_running_loop().create_future()
-        self.result: tuple[str, ...] = ()
+        self.result: tuple[str, ...] = (_FAILURE_FACE,)
 
-    def mark_sent(self, *, alias_match: bool) -> None:
+    async def finish(self, message: 'UniMessage', *, alias_match: bool = False) -> 'NoReturn':
+        await message.send()
         self.result = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if alias_match else (_SUCCESS_FACE,)
+        raise FinishedException
 
 
 async def _set_reaction(bot: Bot, event: Event, face: str, *, delete: bool) -> bool:
@@ -75,27 +81,27 @@ def _can_react(bot: Bot, event: Event) -> bool:
     return not target.private and not target.channel
 
 
-async def _start_query_progress(bot: Bot, event: Event, state: T_State) -> 'AsyncGenerator[_QueryProgress | None]':
+async def _query_reply(bot: Bot, event: Event, state: T_State) -> 'AsyncGenerator[QueryReply]':
+    reply = QueryReply()
     if not _can_react(bot, event):
-        yield None
+        yield reply
         return
 
-    progress = _QueryProgress()
-    state[_STATE_KEY] = progress
-    get_driver().task_group.start_soon(_run_reactions, bot, event, progress.completed)
+    state[_STATE_KEY] = reply
+    get_driver().task_group.start_soon(_run_reactions, bot, event, reply.completed)
     try:
-        yield progress
+        yield reply
     finally:
         # If dispatch was cancelled before postprocessing, clear progress without leaving a final face.
-        if not progress.completed.done():
-            progress.completed.set_result(())
+        if not reply.completed.done():
+            reply.completed.set_result(())
 
 
-QueryProgressDep: TypeAlias = Annotated[_QueryProgress | None, Depends(_start_query_progress)]
+QueryReplyDep: TypeAlias = Annotated[QueryReply, Depends(_query_reply)]
 
 
 @run_postprocessor
 async def _(state: T_State) -> None:
-    progress: _QueryProgress | None = state.get(_STATE_KEY)
-    if progress is not None and not progress.completed.done():
-        progress.completed.set_result(progress.result or (_FAILURE_FACE,))
+    reply: QueryReply | None = state.get(_STATE_KEY)
+    if reply is not None and not reply.completed.done():
+        reply.completed.set_result(reply.result)

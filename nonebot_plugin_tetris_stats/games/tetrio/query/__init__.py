@@ -23,8 +23,8 @@ from ..alias import resolve_player
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
+from ..reply import QueryReplyDep
 from ..typedefs import Template
-from .progress import QueryProgressDep
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
 
@@ -84,7 +84,7 @@ async def make_query_result(player: Player, template: Template, compare_delta: t
 @assign('TETRIO.query')
 async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
-    progress: QueryProgressDep,
+    reply: QueryReplyDep,
     matcher: Matcher,
     who: At | str,
     event_session: Uninfo,
@@ -123,7 +123,4 @@ async def _(  # noqa: PLR0913, PLR0917
         result = await make_query_result(player, template or 'v1', compare_delta)
         if warning and not result.has(Image):
             warning += '\n'
-        await (warning + result).send()
-        if progress is not None:
-            progress.mark_sent(alias_match=alias_match)
-        await matcher.finish()
+        await reply.finish(warning + result, alias_match=alias_match)

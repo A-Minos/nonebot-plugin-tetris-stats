@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock
 
 import pytest
+from nonebot.exception import FinishedException
 
 if TYPE_CHECKING:
     from nonebot.matcher import Matcher
@@ -25,6 +26,7 @@ async def test_bound_query_warns_only_for_unverified_account(
     from nonebot_plugin_tetris_stats.db.models import Bind  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games import alc  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio.reply import QueryReply  # noqa: PLC0415
 
     verified, expects_warning = case
     bind = Bind(user_id=1, game_platform='IO', game_account='tester', verify=verified)
@@ -65,14 +67,15 @@ async def test_bound_query_warns_only_for_unverified_account(
 
     bound_query_handler = next(handler.call for handler in alc.handlers if handler.call.__module__ == query.__name__)
 
-    await bound_query_handler(
-        user=user,
-        progress=None,
-        matcher=cast('Matcher', SimpleNamespace(finish=AsyncMock())),
-        who='我',
-        event_session=cast('UninfoSession', SimpleNamespace(scope='qq')),
-        template='v2',
-    )
+    with pytest.raises(FinishedException):
+        await bound_query_handler(
+            user=user,
+            reply=QueryReply(),
+            matcher=cast('Matcher', SimpleNamespace(finish=AsyncMock())),
+            who='我',
+            event_session=cast('UninfoSession', SimpleNamespace(scope='qq')),
+            template='v2',
+        )
 
     assert len(sent) == 1  # noqa: S101
     assert any(isinstance(segment, I18n) for segment in sent[0]) is expects_warning  # noqa: S101

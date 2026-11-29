@@ -33,8 +33,7 @@ class GroupQuery:
     replies: list[Message] = field(default_factory=list)
     on_reaction: 'Callable[[str, bool], Awaitable[None]] | None' = None
 
-    async def run(self, target: str, *, user_id: int = 31001) -> None:
-        command = f'iostats {target} --template v2'
+    async def run(self, command: str, *, user_id: int = 31001) -> None:
         message = Message(command)
         event = FakeGroupMessageEvent(
             message=message, original_message=message, raw_message=command, user_id=user_id, message_id=self.message_id
@@ -44,8 +43,8 @@ class GroupQuery:
 
 @asynccontextmanager
 async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQuery]':
-    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import query, reply  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio.record import blitz, sprint  # noqa: PLC0415
 
     result = GroupQuery()
 
@@ -67,12 +66,14 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
             return {'message_id': result.message_id + 10000}
         pytest.fail(f'Unexpected OneBot API: {api}')
 
-    async def render(player: 'Player') -> bytes:
+    async def render(player: 'Player', *_: object) -> bytes:
         return f'{player.user_id or player.user_name}'.encode()
 
     monkeypatch.setattr(Bot, 'call_api', call_api)
     monkeypatch.setattr(query, 'make_query_image_v2', render)
-    monkeypatch.setattr(progress, '_DELAY', 60.0)
+    monkeypatch.setattr(sprint, 'make_sprint_image', render)
+    monkeypatch.setattr(blitz, 'make_blitz_image', render)
+    monkeypatch.setattr(reply, '_DELAY', 60.0)
     previous = lang.current
     lang.select('zh-CN')
     try:
@@ -86,16 +87,21 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
 
 
 @pytest.mark.parametrize(
-    ('target', 'account', 'alias_match'),
+    ('command', 'target', 'account', 'alias_match'),
     [
-        ('plainplayer', 'plainplayer', False),
-        ('queryalias', _ALIAS_UID, True),
-        ('~queryalias', 'queryalias', False),
-        ('我', _ALIAS_UID, False),
+        ('iostats', 'plainplayer', 'plainplayer', False),
+        ('iostats', 'queryalias', _ALIAS_UID, True),
+        ('iostats', '~queryalias', 'queryalias', False),
+        ('iostats', '我', _ALIAS_UID, False),
+        ('iorecord40l', 'queryalias', _ALIAS_UID, True),
+        ('iorecord40l', '我', _ALIAS_UID, False),
+        ('iorecordblitz', 'queryalias', _ALIAS_UID, True),
+        ('iorecordblitz', '我', _ALIAS_UID, False),
+        ('ioalias list', 'queryalias', 'queryalias', True),
     ],
 )
-async def test_query_reacts_to_the_original_message_after_sending_one_image(
-    monkeypatch: pytest.MonkeyPatch, target: str, account: str, *, alias_match: bool
+async def test_query_reacts_to_the_original_message_after_sending_one_reply(
+    monkeypatch: pytest.MonkeyPatch, command: str, target: str, account: str, *, alias_match: bool
 ) -> None:
     from nonebot_plugin_orm import get_session  # noqa: PLC0415
     from nonebot_plugin_uninfo import SupportScope  # noqa: PLC0415
@@ -104,7 +110,7 @@ async def test_query_reacts_to_the_original_message_after_sending_one_image(
     from nonebot_plugin_tetris_stats.db.models import Bind  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias  # noqa: PLC0415
 
-    user_id = 31002
+    user_id = next(_MESSAGE_IDS)
     user = await get_user(SupportScope.qq_client, str(user_id))
     async with get_session() as session:
         if target == '我':
@@ -121,9 +127,11 @@ async def test_query_reacts_to_the_original_message_after_sending_one_image(
                 sent_before_success.extend(result.replies)
 
         result.on_reaction = remember_sent
-        await result.run(target, user_id=user_id)
+        option = ' --template v2' if command == 'iostats' else ''
+        await result.run(f'{command} {target}{option}', user_id=user_id)
 
-    assert sent_before_success == result.replies == [Message(MessageSegment.image(account.encode()))]
+    expected_reply = Message(account if command == 'ioalias list' else MessageSegment.image(account.encode()))
+    assert sent_before_success == result.replies == [expected_reply]
 
     expected = [('307', True), ('307', False), ('478', True)]
     if alias_match:
@@ -132,8 +140,7 @@ async def test_query_reacts_to_the_original_message_after_sending_one_image(
 
 
 async def test_slow_query_error_replies_while_reaction_cleanup_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import query, reply  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
 
     busy = Event()
@@ -157,11 +164,11 @@ async def test_slow_query_error_replies_while_reaction_cleanup_is_pending(monkey
             raise NeedCatchError(error)
 
         result.on_reaction = reaction
-        monkeypatch.setattr(progress, '_DELAY', 0.0)
-        monkeypatch.setattr(progress, '_REACTION_TIMEOUT', 30.0)
+        monkeypatch.setattr(reply, '_DELAY', 0.0)
+        monkeypatch.setattr(reply, '_REACTION_TIMEOUT', 30.0)
         monkeypatch.setattr(query, 'make_query_image_v2', render)
         try:
-            await wait_for(result.run('plainplayer'), 1)
+            await wait_for(result.run('iostats plainplayer --template v2'), 1)
             await wait_for(cleanup.wait(), 1)
             assert result.replies == [Message(error)]
             assert result.reactions[-1] == (result.message_id, '373', False)
@@ -177,10 +184,19 @@ async def test_slow_query_error_replies_while_reaction_cleanup_is_pending(monkey
     ]
 
 
-async def test_missing_binding_leaves_failure_reaction(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ('command', 'error'),
+    [
+        ('iostats 我', '未找到绑定信息'),
+        ('iorecord40l 我', '未找到绑定信息'),
+        ('iorecordblitz 我', '未找到绑定信息'),
+        ('ioalias list ~未登记', '用户名/ID不合法'),
+    ],
+)
+async def test_failed_query_leaves_failure_reaction(monkeypatch: pytest.MonkeyPatch, command: str, error: str) -> None:
     async with group_query(monkeypatch) as result:
-        await result.run('我')
-    assert result.replies == [Message('未找到绑定信息')]
+        await result.run(command)
+    assert result.replies == [Message(error)]
     assert result.reactions == [
         (result.message_id, '307', True),
         (result.message_id, '307', False),
@@ -188,7 +204,18 @@ async def test_missing_binding_leaves_failure_reaction(monkeypatch: pytest.Monke
     ]
 
 
-async def test_denied_group_query_does_not_react(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ('command', 'permission'),
+    [
+        ('iostats plainplayer', 'query'),
+        ('iorecord40l plainplayer', 'record.sprint'),
+        ('iorecordblitz plainplayer', 'record.blitz'),
+        ('ioalias list plainplayer', 'alias.list'),
+    ],
+)
+async def test_denied_group_query_does_not_react(
+    monkeypatch: pytest.MonkeyPatch, command: str, permission: str
+) -> None:
     from arclet.cithun import Permission  # type: ignore[import-untyped]  # noqa: PLC0415
     from nonebot_plugin_permission import system  # type: ignore[import-untyped]  # noqa: PLC0415
     from nonebot_plugin_uninfo import SupportScope  # noqa: PLC0415
@@ -197,8 +224,8 @@ async def test_denied_group_query_does_not_react(monkeypatch: pytest.MonkeyPatch
     user_id = 31003
     user = await get_user(SupportScope.qq_client, str(user_id))
     subject = await system.get_or_create_user(f'user:{user.id}', user.name)
-    await system.assign(subject, 'tetris.TETRIO.query', Permission.NONE, deny_mask=Permission.AVAILABLE)
+    await system.assign(subject, f'tetris.TETRIO.{permission}', Permission.NONE, deny_mask=Permission.AVAILABLE)
     async with group_query(monkeypatch) as result:
-        await result.run('plainplayer', user_id=user_id)
+        await result.run(command, user_id=user_id)
     assert result.replies == [Message('你没有执行此命令的权限')]
     assert result.reactions == []

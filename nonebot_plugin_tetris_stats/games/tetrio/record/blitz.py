@@ -29,6 +29,7 @@ from ..alias import resolve_player
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
+from ..reply import QueryReplyDep
 from . import command
 
 command.add(Option('--blitz', dest='blitz', help_text=Lang.command.tetrio.record.options.blitz.help.cast()))
@@ -44,6 +45,7 @@ alc.shortcut(
 async def _(  # noqa: PLR0913, PLR0917
     event: Event,
     matcher: Matcher,
+    reply: QueryReplyDep,
     who: At | Me,
     event_session: Uninfo,
     record_type: RecordType | None = None,
@@ -66,20 +68,21 @@ async def _(  # noqa: PLR0913, PLR0917
         if bind is None:
             await matcher.finish(Lang.bind.not_found())
         player = Player(user_id=bind.game_account, trust=True)
-        await (
+        await reply.finish(
             (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage())
             + UniMessage.image(raw=await make_blitz_image(player, record_type, index))
-        ).finish()
+        )
 
 
 @assign('TETRIO.record.blitz')
 async def _(
     event_session: Uninfo,
+    reply: QueryReplyDep,
     who: str,
     record_type: RecordType | None = None,
     index: int | None = None,
 ):
-    player, _ = await resolve_player(who)
+    player, alias_match = await resolve_player(who)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -88,7 +91,9 @@ async def _(
         + ([f'--type {record_type.value}'] if record_type is not None else [])
         + ([f'--index {index}'] if index is not None else []),
     ):
-        await UniMessage.image(raw=await make_blitz_image(player, record_type, index)).finish()
+        await reply.finish(
+            UniMessage.image(raw=await make_blitz_image(player, record_type, index)), alias_match=alias_match
+        )
 
 
 async def make_blitz_image(
