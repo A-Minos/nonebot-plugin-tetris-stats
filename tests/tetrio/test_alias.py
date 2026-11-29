@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import AsyncClient, MockTransport, Request, Response
 from nonebot import get_adapter
-from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, PrivateMessageEvent
+from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment, PrivateMessageEvent
 from nonebot.adapters.onebot.v11.event import Sender as EventSender
 from nonebot.message import handle_event
 from sqlalchemy import event, func, select
@@ -194,17 +194,17 @@ async def test_alias_command_lifecycle(
     saved = '已保存 dtg。'
     assert await command_sender(manager, 'io alias add dtg renamed') == saved
     assert await command_sender(manager, f'ioalias add second {UID}') == '已保存 second。'
-    assert await command_replies(other, 'iostats dtg --template v2') == [alias_notice('dtg'), UID]
+    assert await command_replies(other, 'iostats dtg --template v2') == [f'{alias_notice("dtg")}\n{UID}']
     assert await command_sender(other, 'iostats ~dtg --template v2') == OTHER_UID
     assert await command_sender(manager, 'ioalias add DTG otherplayer') == '已保存 DTG。'
-    assert await command_replies(other, 'iostats DTG --template v2') == [alias_notice('DTG'), OTHER_UID]
+    assert await command_replies(other, 'iostats DTG --template v2') == [f'{alias_notice("DTG")}\n{OTHER_UID}']
     assert await command_sender(other, 'ioalias list ~未登记') == '用户名/ID不合法'
     assert set((await command_sender(manager, 'ioalias list renamed')).splitlines()) == {'dtg', 'second'}
     assert set((await command_sender(manager, 'IO ALIAS list dtg')).splitlines()) == {'dtg', 'second'}
     assert await command_sender(manager, 'ioalias list ~dtg') == 'DTG'
     assert await command_sender(manager, f'ioalias list {UNRANKED_UID}') == '该玩家没有共用别名。'
     assert await command_sender(manager, f'ioalias add {OTHER_UID} renamed') == f'已保存 {OTHER_UID}。'
-    assert await command_replies(other, f'iostats {OTHER_UID} --template v2') == [alias_notice(OTHER_UID), UID]
+    assert await command_replies(other, f'iostats {OTHER_UID} --template v2') == [f'{alias_notice(OTHER_UID)}\n{UID}']
     assert await command_sender(other, f'iostats ~{OTHER_UID} --template v2') == OTHER_UID
     listed = await command_sender(manager, f'ioalias list {OTHER_UID}')
     assert set(listed.splitlines()) == {'dtg', 'second', OTHER_UID}
@@ -218,14 +218,14 @@ async def test_alias_command_lifecycle(
     assert await command_sender(other, 'ioalias add dtg otherplayer') == (
         'dtg 已绑定其他玩家。要更换目标，请先删除这个别名。'  # noqa: RUF001
     )
-    assert await command_replies(manager, 'iostats dtg --template v2') == [alias_notice('dtg'), UID]
+    assert await command_replies(manager, 'iostats dtg --template v2') == [f'{alias_notice("dtg")}\n{UID}']
     assert await command_sender(other, 'io alias remove dtg') == '已删除 dtg。'
     assert await command_sender(manager, 'iostats dtg --template v2') == OTHER_UID
-    assert await command_replies(manager, 'iostats DTG --template v2') == [alias_notice('DTG'), OTHER_UID]
+    assert await command_replies(manager, 'iostats DTG --template v2') == [f'{alias_notice("DTG")}\n{OTHER_UID}']
     assert await command_sender(other, 'ioalias remove DTG') == '已删除 DTG。'
     assert await command_sender(other, 'ioalias add dtg otherplayer') == saved
-    assert await command_replies(manager, 'iostats dtg --template v2') == [alias_notice('dtg'), OTHER_UID]
-    assert await command_replies(other, 'iostats second --template v2') == [alias_notice('second'), UID]
+    assert await command_replies(manager, 'iostats dtg --template v2') == [f'{alias_notice("dtg")}\n{OTHER_UID}']
+    assert await command_replies(other, 'iostats second --template v2') == [f'{alias_notice("second")}\n{UID}']
     assert await command_sender(other, 'ioalias remove second') == '已删除 second。'
     async with get_session() as session:
         stored = await session.get(TETRIOPlayerAlias, 'dtg')
@@ -270,6 +270,41 @@ async def test_direct_iostats_targets_need_no_alias(
     assert await command_sender(next(MESSAGES), f'iostats {target} --template v2') == OTHER_UID
 
 
+async def test_iostats_alias_sends_one_result(
+    command_replies: 'Dispatch', tetrio_http: 'Responses', monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nonebot_plugin_alconna import UniMessage  # noqa: PLC0415
+
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
+
+    async def render_image(player: 'Player', *_args: object) -> UniMessage:
+        return UniMessage.image(raw=(await player.user).ID.encode())
+
+    monkeypatch.setattr(query, 'make_query_result', render_image)
+    alias = 'aliasprobe'
+    user_id = next(MESSAGES)
+    tetrio_http['/api/users/renamed'] = success('renamed', UID)
+    tetrio_http[f'/api/users/{UID}'] = success('renamed', UID)
+    tetrio_http[f'/api/users/{alias}'] = success(alias, OTHER_UID)
+
+    assert await command_replies(user_id, f'ioalias add {alias} renamed') == [f'已保存 {alias}。']
+    assert await command_replies(user_id, f'iostats {alias} --template v2') == [
+        str(Message(alias_notice(alias)) + MessageSegment.image(UID.encode())),
+    ]
+    assert await command_replies(user_id, f'iostats ~{alias} --template v2') == [
+        str(MessageSegment.image(OTHER_UID.encode())),
+    ]
+
+    error = '模拟查询失败'
+
+    async def fail_render(*_args: object) -> UniMessage:
+        raise NeedCatchError(error)
+
+    monkeypatch.setattr(query, 'make_query_result', fail_render)
+    assert await command_replies(user_id, f'iostats {alias} --template v2') == [error]
+
+
 @pytest.mark.parametrize('alias', ['gg', '阿～块', 'a_very_long_player_alias'])  # noqa: RUF001
 async def test_aliases_outside_username_format(
     command_sender: 'Sender', command_replies: 'Dispatch', tetrio_http: 'Responses', alias: str
@@ -279,7 +314,7 @@ async def test_aliases_outside_username_format(
     tetrio_http['/api/users/renamed'] = success('renamed', UID)
     tetrio_http[f'/api/users/{UID}'] = success('renamed', UID)
     assert await command_sender(manager, f'ioalias add {alias} renamed') == f'已保存 {alias}。'
-    assert await command_replies(manager, f'iostats {alias} --template v2') == [alias_notice(alias), UID]
+    assert await command_replies(manager, f'iostats {alias} --template v2') == [f'{alias_notice(alias)}\n{UID}']
     assert await command_sender(manager, f'ioalias remove {alias}') == f'已删除 {alias}。'
     assert await command_sender(manager, f'iostats {alias} --template v2') == '用户名/ID不合法'
 
@@ -301,8 +336,6 @@ async def test_alias_add_rejects_tilde(command_sender: 'Sender', tetrio_http: 'R
 async def test_record_queries_resolve_chinese_aliases(
     command_sender: 'Sender', command_replies: 'Dispatch', tetrio_http: 'Responses', command: str
 ) -> None:
-    from nonebot.adapters.onebot.v11 import MessageSegment  # noqa: PLC0415
-
     manager = next(MESSAGES)
     await allow_alias_management(manager)
     tetrio_http['/api/users/renamed'] = success('renamed', UID)
@@ -410,7 +443,7 @@ async def test_alias_for_unranked_player_stays_out_of_rank_index(
         command_sender(manager, f'ioalias add unranked {UNRANKED_UID}'), rank.get_tetra_league_data()
     )
     assert saved == '已保存 unranked。'
-    assert await command_replies(manager, 'iostats unranked --template v2') == [alias_notice('unranked'), UNRANKED_UID]
+    assert await command_replies(manager, 'iostats unranked --template v2') == [f'{alias_notice("unranked")}\n{UNRANKED_UID}']
 
     async with alias_sessions() as session:
         stored = (await session.scalars(select(TETRIOPlayerAlias))).one()

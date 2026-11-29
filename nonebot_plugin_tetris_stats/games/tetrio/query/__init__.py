@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from arclet.alconna import Arg
 from nonebot import get_driver
-from nonebot.adapters import Event
+from nonebot.adapters import Bot, Event
 from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import Args, At, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import Image, UniMessage
@@ -20,11 +20,12 @@ from ....utils.exception import FallbackError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
-from ..alias import PlayerDep
+from ..alias import PlayerTargetDep
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
 from ..typedefs import Template
+from .progress import query_progress
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
 
@@ -86,6 +87,7 @@ async def make_query_result(player: Player, template: Template, compare_delta: t
 @assign('TETRIO.query')
 async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
+    bot: Bot,
     event: Event,
     matcher: Matcher,
     who: At | Me,
@@ -118,18 +120,21 @@ async def _(  # noqa: PLR0913, PLR0917
         if bind is None:
             await matcher.finish(Lang.bind.not_found())
         player = Player(user_id=bind.game_account, trust=True)
-        result = await make_query_result(player, template or 'v1', compare_delta)
-        warning = UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()
-        if not bind.verify and not result.has(Image):
-            warning += '\n'
-        await (warning + result).finish()
+        async with query_progress(bot, event):
+            result = await make_query_result(player, template or 'v1', compare_delta)
+            warning = UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()
+            if not bind.verify and not result.has(Image):
+                warning += '\n'
+            await (warning + result).finish()
 
 
 @assign('TETRIO.query')
-async def _(
+async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
+    bot: Bot,
+    event: Event,
     event_session: Uninfo,
-    player: PlayerDep,
+    target: PlayerTargetDep,
     template: Template | None = None,
     compare: timedelta | None = None,
 ):
@@ -150,4 +155,12 @@ async def _(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        await (await make_query_result(player, template or 'v1', compare_delta)).finish()
+        player, alias = target
+        async with query_progress(bot, event):
+            result = await make_query_result(player, template or 'v1', compare_delta)
+            if alias is not None:
+                notice = UniMessage.i18n(Lang.alias.resolving, alias=alias)
+                if not result.has(Image):
+                    notice += '\n'
+                result = notice + result
+            await result.finish()
