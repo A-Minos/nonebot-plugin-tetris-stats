@@ -25,7 +25,7 @@ from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
 from ..typedefs import Template
-from .progress import query_progress
+from .progress import mark_alias_match, query_progress
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
 
@@ -133,6 +133,7 @@ async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
     bot: Bot,
     event: Event,
+    matcher: Matcher,
     event_session: Uninfo,
     target: PlayerTargetDep,
     template: Template | None = None,
@@ -158,9 +159,7 @@ async def _(  # noqa: PLR0913, PLR0917
         player, alias = target
         async with query_progress(bot, event):
             result = await make_query_result(player, template or 'v1', compare_delta)
-            if alias is not None:
-                notice = UniMessage.i18n(Lang.alias.resolving, alias=alias)
-                if not result.has(Image):
-                    notice += '\n'
-                result = notice + result
-            await result.finish()
+            await result.send()
+        if alias is not None:
+            await mark_alias_match(bot, event)
+        await matcher.finish()

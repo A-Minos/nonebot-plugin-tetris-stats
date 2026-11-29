@@ -73,3 +73,13 @@ async def test_reaction_failure_does_not_fail_query(
     async with progress.query_progress(bot, event):
         await wait_for(attempted.wait(), 1)
     reaction.assert_awaited_once_with('373', event=event, bot=bot, delete=False)
+
+
+async def test_alias_match_leaves_handshake_on_original_message(
+    query_context: tuple[Bot, Event, AsyncMock],
+) -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+
+    bot, event, reaction = query_context
+    await progress.mark_alias_match(bot, event)
+    reaction.assert_awaited_once_with('78', event=event, bot=bot, delete=False)
