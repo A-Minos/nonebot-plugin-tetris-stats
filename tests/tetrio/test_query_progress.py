@@ -142,31 +142,27 @@ async def test_query_reacts_to_the_original_message_after_sending_one_reply(
     expected_reply = Message(account if command == 'ioalias list' else MessageSegment.image(account.encode()))
     assert sent_before_success == result.replies == [expected_reply]
 
-    expected = [('307', True), ('307', False), ('478', True)]
+    expected = [('307', True), ('478', True)]
     if alias_match:
         expected.append(('269', True))
     assert result.reactions == [(result.message_id, face, add) for face, add in expected]
 
 
-async def test_slow_query_error_replies_while_reaction_cleanup_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio import query, reactions  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
 
     busy = Event()
-    cleanup = Event()
     release = Event()
     error = '查询失败'
     async with group_query(monkeypatch) as result:
 
         async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
-            if face == '373':
-                if add:
-                    busy.set()
-                else:
-                    cleanup.set()
-                    await release.wait()
-                    message = 'bridge unavailable'
-                    raise RuntimeError(message)
+            if face == '373' and add:
+                busy.set()
+                await release.wait()
+                message = 'bridge unavailable'
+                raise RuntimeError(message)
 
         async def render(_player: 'Player') -> bytes:
             await busy.wait()
@@ -178,17 +174,14 @@ async def test_slow_query_error_replies_while_reaction_cleanup_is_pending(monkey
         monkeypatch.setattr(query, 'make_query_image_v2', render)
         try:
             await wait_for(result.run('iostats plainplayer --template v2'), 1)
-            await wait_for(cleanup.wait(), 1)
             assert result.replies == [Message(error)]
-            assert result.reactions[-1] == (result.message_id, '373', False)
+            assert result.reactions[-1] == (result.message_id, '373', True)
         finally:
             release.set()
 
     assert result.reactions == [
         (result.message_id, '307', True),
-        (result.message_id, '307', False),
         (result.message_id, '373', True),
-        (result.message_id, '373', False),
         (result.message_id, '479', True),
     ]
 
@@ -221,7 +214,6 @@ async def test_failed_query_leaves_failure_reaction(
         assert (await session.execute(count_triggers)).scalar_one() == before + recorded
     assert result.reactions == [
         (result.message_id, '307', True),
-        (result.message_id, '307', False),
         (result.message_id, '479', True),
     ]
 
@@ -233,7 +225,6 @@ async def test_failed_send_leaves_failure_reaction(monkeypatch: pytest.MonkeyPat
     assert result.replies == []
     assert result.reactions == [
         (result.message_id, '307', True),
-        (result.message_id, '307', False),
         (result.message_id, '479', True),
     ]
 
@@ -247,7 +238,7 @@ async def test_failed_send_leaves_failure_reaction(monkeypatch: pytest.MonkeyPat
         ('ioalias list plainplayer', 'alias.list'),
     ],
 )
-async def test_denied_group_query_does_not_react(
+async def test_denied_group_query_only_acknowledges_receipt(
     monkeypatch: pytest.MonkeyPatch, command: str, permission: str
 ) -> None:
     from arclet.cithun import Permission  # type: ignore[import-untyped]  # noqa: PLC0415
@@ -262,4 +253,11 @@ async def test_denied_group_query_does_not_react(
     async with group_query(monkeypatch) as result:
         await result.run(command, user_id=user_id)
     assert result.replies == [Message('你没有执行此命令的权限')]
+    assert result.reactions == [(result.message_id, '307', True)]
+
+
+async def test_other_group_commands_do_not_react(monkeypatch: pytest.MonkeyPatch) -> None:
+    async with group_query(monkeypatch) as result:
+        await result.run('ioalias add bad~alias plainplayer')
+    assert result.replies == [Message('别名不能包含 ~。')]
     assert result.reactions == []

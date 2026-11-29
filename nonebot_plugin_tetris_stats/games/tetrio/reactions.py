@@ -1,13 +1,17 @@
+from asyncio import Event as AsyncEvent
 from asyncio import get_running_loop, timeout, wait
 from typing import TYPE_CHECKING
 
 from nonebot import get_driver, logger
 from nonebot.adapters import Bot, Event
-from nonebot.message import run_postprocessor
+from nonebot.matcher import Matcher
+from nonebot.message import run_postprocessor, run_preprocessor
 from nonebot.params import Depends
 from nonebot.typing import T_State
+from nonebot_plugin_alconna import ALCONNA_RESULT
 from nonebot_plugin_alconna.uniseg import get_target, message_reaction
 
+from .. import alc
 from .target import query_target_status
 
 if TYPE_CHECKING:
@@ -22,39 +26,35 @@ _SUCCESS_FACE = '478'
 _FAILURE_FACE = '479'
 _ALIAS_MATCH_FACE = '269'
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
+_QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
+_RECEIVED_KEY = 'tetris_stats.tetrio.query_received'
 _STATE_KEY = 'tetris_stats.tetrio.query_reactions'
 
 
-async def _set_reaction(bot: Bot, event: Event, face: str, *, delete: bool) -> bool:
+async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
     try:
         async with timeout(_REACTION_TIMEOUT):
-            await message_reaction(face, event=event, bot=bot, delete=delete)
-    except TimeoutError:
-        # An add may have reached the bridge before the RPC timed out. Still try to remove it.
-        return not delete
+            await message_reaction(face, event=event, bot=bot)
     except Exception as exc:  # noqa: BLE001
         logger.debug(f'TETR.IO query reaction unavailable: {type(exc).__name__}')
-        return False
-    return True
 
 
-async def _run_reactions(bot: Bot, event: Event, completed: 'Future[tuple[str, ...]]') -> None:
-    waiting = False
+async def _acknowledge(bot: Bot, event: Event, received: AsyncEvent) -> None:
+    try:
+        await _add_reaction(bot, event, _RECEIVED_FACE)
+    finally:
+        received.set()
+
+
+async def _run_reactions(
+    bot: Bot, event: Event, received: AsyncEvent, completed: 'Future[tuple[str, ...]]', deadline: float
+) -> None:
+    await received.wait()
+    await wait((completed,), timeout=max(0, deadline - get_running_loop().time()))
     if not completed.done():
-        loop = get_running_loop()
-        deadline = loop.time() + _DELAY
-        received = await _set_reaction(bot, event, _RECEIVED_FACE, delete=False)
-        await wait((completed,), timeout=max(0, deadline - loop.time()))
-        if received:
-            await _set_reaction(bot, event, _RECEIVED_FACE, delete=True)
-        if not completed.done():
-            waiting = await _set_reaction(bot, event, _WAITING_FACE, delete=False)
-
-    faces = await completed
-    if waiting:
-        await _set_reaction(bot, event, _WAITING_FACE, delete=True)
-    for face in faces:
-        await _set_reaction(bot, event, face, delete=False)
+        await _add_reaction(bot, event, _WAITING_FACE)
+    for face in await completed:
+        await _add_reaction(bot, event, face)
 
 
 def _can_react(bot: Bot, event: Event) -> bool:
@@ -68,18 +68,31 @@ def _can_react(bot: Bot, event: Event) -> bool:
     return not target.private and not target.channel
 
 
+@run_preprocessor
+async def _(bot: Bot, event: Event, matcher: Matcher, state: T_State) -> None:
+    if not isinstance(matcher, alc):
+        return
+    matches = state[ALCONNA_RESULT].result
+    if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS) and _can_react(bot, event):
+        received = AsyncEvent()
+        state[_RECEIVED_KEY] = received
+        get_driver().task_group.start_soon(_acknowledge, bot, event, received)
+
+
 async def _start_query_reactions(bot: Bot, event: Event, state: T_State) -> 'AsyncGenerator[None]':
-    if not _can_react(bot, event):
+    received: AsyncEvent | None = state.get(_RECEIVED_KEY)
+    if received is None:
         yield
         return
 
-    completed: Future[tuple[str, ...]] = get_running_loop().create_future()
+    loop = get_running_loop()
+    completed: Future[tuple[str, ...]] = loop.create_future()
     state[_STATE_KEY] = completed
-    get_driver().task_group.start_soon(_run_reactions, bot, event, completed)
+    get_driver().task_group.start_soon(_run_reactions, bot, event, received, completed, loop.time() + _DELAY)
     try:
         yield
     finally:
-        # If dispatch was cancelled before postprocessing, clear progress without leaving a final face.
+        # A cancelled query has no terminal reaction.
         if not completed.done():
             completed.set_result(())
 

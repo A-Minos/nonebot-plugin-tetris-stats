@@ -79,7 +79,7 @@ pip install nonebot-plugin-tetris-stats
 
 - 参考 NoneBot2 文档 [加载插件](https://nonebot.dev/docs/tutorial/create-plugin#%E5%8A%A0%E8%BD%BD%E6%8F%92%E4%BB%B6)
 - `iostats`、`iorecord40l`、`iorecordblitz` 和 `ioalias list` 命中共用别名时直接返回结果。加 `~` 前缀可跳过别名，按 TETR.IO 用户名或 UID 查询。
-- 在支持的 QQ 群聊中，这四条命令会在原消息上贴表情，显示收到、忙碌或查询结果。命中共用别名且成功回复时会额外贴「暗中观察」。
+- 在支持的 QQ 群聊中，这四条命令会在原消息上贴「收到」，查询较慢时加贴「忙」，结束后加贴成功或失败。权限拒绝时只贴「收到」。命中共用别名且成功回复时额外贴「暗中观察」。所有表情都保留。
 
 ## 🎉 鸣谢
 
