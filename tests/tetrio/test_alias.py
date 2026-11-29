@@ -214,7 +214,9 @@ async def test_alias_command_lifecycle(
     assert await command_sender(manager, f'ioalias remove {OTHER_UID}') == f'已删除 {OTHER_UID}。'
     assert await command_sender(manager, 'ioalias add 我 renamed') == '已保存 我。'
     assert await command_sender(other, 'iostats 我 --template v2') == '未找到绑定信息'
-    assert '我' in (await command_sender(manager, 'ioalias list 我')).splitlines()
+    notice, listed = await command_replies(manager, 'ioalias list 我')
+    assert notice == alias_notice('我')
+    assert '我' in listed.splitlines()
     assert await command_sender(manager, 'ioalias remove 我') == '已删除 我。'
     assert await command_sender(other, 'ioalias remove DTG') == denied
     await allow_alias_management(other)
