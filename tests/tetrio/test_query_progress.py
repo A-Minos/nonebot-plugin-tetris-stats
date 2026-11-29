@@ -1,100 +1,204 @@
 # ruff: noqa: S101
 
-from asyncio import Event as AsyncEvent
-from asyncio import wait_for
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, call
+from asyncio import Event, wait_for
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from itertools import count
+from typing import TYPE_CHECKING, cast
 
 import pytest
-from nonebot.adapters import Bot, Event
+from anyio import create_task_group, fail_after
+from nonebot import get_adapter, get_driver
+from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment
+from nonebot.message import handle_event
+from tarina.lang import lang  # type: ignore[import-untyped]
 
-pytestmark = pytest.mark.asyncio(loop_scope='session')
+from tests.fake_event import FakeGroupMessageEvent
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Awaitable, Callable
+
+    from nonebot_plugin_tetris_stats.games.tetrio.api import Player
+
+pytestmark = [pytest.mark.asyncio(loop_scope='session'), pytest.mark.usefixtures('tetrio_command_database')]
+
+_MESSAGE_IDS = count(27001)
+_ALIAS_UID = '123456789abcdef012345678'
 
 
-@pytest.fixture
-def query_context(monkeypatch: pytest.MonkeyPatch) -> tuple[Bot, Event, AsyncMock]:
+@dataclass
+class GroupQuery:
+    message_id: int = field(default_factory=lambda: next(_MESSAGE_IDS))
+    reactions: list[tuple[int, str, bool]] = field(default_factory=list)
+    replies: list[Message] = field(default_factory=list)
+    on_reaction: 'Callable[[str, bool], Awaitable[None]] | None' = None
+
+    async def run(self, target: str, *, user_id: int = 31001) -> None:
+        command = f'iostats {target} --template v2'
+        message = Message(command)
+        event = FakeGroupMessageEvent(
+            message=message, original_message=message, raw_message=command, user_id=user_id, message_id=self.message_id
+        )
+        await handle_event(Bot(get_adapter(Adapter), '1'), event)
+
+
+@asynccontextmanager
+async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQuery]':
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
 
-    bot = MagicMock(spec=Bot)
-    bot.adapter = MagicMock()
-    bot.adapter.get_name.return_value = 'Milky'
-    event = MagicMock(spec=Event)
-    target = SimpleNamespace(private=False, channel=False)
-    reaction = AsyncMock()
-    monkeypatch.setattr(progress, 'get_target', MagicMock(return_value=target))
-    monkeypatch.setattr(progress, 'message_reaction', reaction)
-    return bot, event, reaction
+    result = GroupQuery()
+
+    async def call_api(_bot: Bot, api: str, **data: object) -> object:
+        if api == 'get_version_info':
+            return {'app_name': 'NapCat.Onebot'}
+        if api == 'get_group_info':
+            return {'group_id': data['group_id'], 'group_name': 'Tetris'}
+        if api == 'get_group_member_info':
+            return {'user_id': data['user_id'], 'card': '', 'sex': 'unknown'}
+        if api == 'set_msg_emoji_like':
+            face, add = cast('str', data['emoji_id']), cast('bool', data['set'])
+            result.reactions.append((cast('int', data['message_id']), face, add))
+            if result.on_reaction is not None:
+                await result.on_reaction(face, add)
+            return None
+        if api == 'send_msg':
+            result.replies.append(cast('Message', data['message']))
+            return {'message_id': result.message_id + 10000}
+        pytest.fail(f'Unexpected OneBot API: {api}')
+
+    async def render(player: 'Player') -> bytes:
+        return f'{player.user_id or player.user_name}'.encode()
+
+    monkeypatch.setattr(Bot, 'call_api', call_api)
+    monkeypatch.setattr(query, 'make_query_image_v2', render)
+    monkeypatch.setattr(progress, '_DELAY', 60.0)
+    previous = lang.current
+    lang.select('zh-CN')
+    try:
+        with fail_after(5):
+            async with create_task_group() as tasks:
+                # The test suite skips driver startup; give these events a real background task group.
+                monkeypatch.setattr(type(get_driver()), 'task_group', property(lambda _: tasks))
+                yield result
+    finally:
+        lang.select(previous)
 
 
-@pytest.mark.parametrize('alias_match', [False, True])
-async def test_fast_query_leaves_only_terminal_reactions(
-    query_context: tuple[Bot, Event, AsyncMock], *, alias_match: bool
+@pytest.mark.parametrize(
+    ('target', 'account', 'alias_match'),
+    [
+        ('plainplayer', 'plainplayer', False),
+        ('queryalias', _ALIAS_UID, True),
+        ('~queryalias', 'queryalias', False),
+        ('我', _ALIAS_UID, False),
+    ],
+)
+async def test_query_reacts_to_the_original_message_after_sending_one_image(
+    monkeypatch: pytest.MonkeyPatch, target: str, account: str, *, alias_match: bool
 ) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+    from nonebot_plugin_orm import get_session  # noqa: PLC0415
+    from nonebot_plugin_uninfo import SupportScope  # noqa: PLC0415
+    from nonebot_plugin_user import get_user  # noqa: PLC0415
 
-    bot, event, reaction = query_context
-    async with progress.query_progress(bot, event) as feedback:
-        feedback.success = True
-        feedback.alias_match = alias_match
-    expected = [
-        call('307', event=event, bot=bot, delete=False),
-        call('307', event=event, bot=bot, delete=True),
-        call('478', event=event, bot=bot, delete=False),
-    ]
+    from nonebot_plugin_tetris_stats.db.models import Bind  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias  # noqa: PLC0415
+
+    user_id = 31002
+    user = await get_user(SupportScope.qq_client, str(user_id))
+    async with get_session() as session:
+        if target == '我':
+            session.add(Bind(user_id=user.id, game_platform='IO', game_account=_ALIAS_UID, verify=True))
+        elif target.removeprefix('~') == 'queryalias':
+            await session.merge(TETRIOPlayerAlias(alias='queryalias', uid=_ALIAS_UID))
+        await session.commit()
+
+    sent_before_success: list[Message] = []
+    async with group_query(monkeypatch) as result:
+
+        async def remember_sent(face: str, add: bool) -> None:  # noqa: FBT001
+            if face == '478' and add:
+                sent_before_success.extend(result.replies)
+
+        result.on_reaction = remember_sent
+        await result.run(target, user_id=user_id)
+
+    assert sent_before_success == result.replies == [Message(MessageSegment.image(account.encode()))]
+
+    expected = [('307', True), ('307', False), ('478', True)]
     if alias_match:
-        expected.append(call('269', event=event, bot=bot, delete=False))
-    assert reaction.await_args_list == expected
+        expected.append(('269', True))
+    assert result.reactions == [(result.message_id, face, add) for face, add in expected]
 
 
-async def test_slow_query_clears_progress_and_marks_error(
-    query_context: tuple[Bot, Event, AsyncMock], monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_slow_query_error_replies_while_reaction_cleanup_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
 
-    bot, event, reaction = query_context
-    posted = AsyncEvent()
-    monkeypatch.setattr(progress, '_DELAY', 0.0)
+    busy = Event()
+    cleanup = Event()
+    release = Event()
+    error = '查询失败'
+    async with group_query(monkeypatch) as result:
 
-    def note_waiting(face: str, *, delete: bool, **_kwargs: object) -> None:
-        if face == '373' and not delete:
-            posted.set()
+        async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
+            if face == '373':
+                if add:
+                    busy.set()
+                else:
+                    cleanup.set()
+                    await release.wait()
+                    message = 'bridge unavailable'
+                    raise RuntimeError(message)
 
-    reaction.side_effect = note_waiting
-    error = 'query failed'
-    with pytest.raises(ValueError, match=error):
-        async with progress.query_progress(bot, event):
-            await wait_for(posted.wait(), 1)
-            raise ValueError(error)
-    assert reaction.await_args_list == [
-        call('307', event=event, bot=bot, delete=False),
-        call('307', event=event, bot=bot, delete=True),
-        call('373', event=event, bot=bot, delete=False),
-        call('373', event=event, bot=bot, delete=True),
-        call('479', event=event, bot=bot, delete=False),
+        async def render(_player: 'Player') -> bytes:
+            await busy.wait()
+            raise NeedCatchError(error)
+
+        result.on_reaction = reaction
+        monkeypatch.setattr(progress, '_DELAY', 0.0)
+        monkeypatch.setattr(progress, '_REACTION_TIMEOUT', 30.0)
+        monkeypatch.setattr(query, 'make_query_image_v2', render)
+        try:
+            await wait_for(result.run('plainplayer'), 1)
+            await wait_for(cleanup.wait(), 1)
+            assert result.replies == [Message(error)]
+            assert result.reactions[-1] == (result.message_id, '373', False)
+        finally:
+            release.set()
+
+    assert result.reactions == [
+        (result.message_id, '307', True),
+        (result.message_id, '307', False),
+        (result.message_id, '373', True),
+        (result.message_id, '373', False),
+        (result.message_id, '479', True),
     ]
 
 
-async def test_reaction_failure_does_not_fail_query(query_context: tuple[Bot, Event, AsyncMock]) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
-
-    bot, event, reaction = query_context
-    reaction.side_effect = RuntimeError('bridge unavailable')
-    async with progress.query_progress(bot, event) as feedback:
-        feedback.success = True
-    assert reaction.await_args_list == [
-        call('307', event=event, bot=bot, delete=False),
-        call('478', event=event, bot=bot, delete=False),
+async def test_missing_binding_leaves_failure_reaction(monkeypatch: pytest.MonkeyPatch) -> None:
+    async with group_query(monkeypatch) as result:
+        await result.run('我')
+    assert result.replies == [Message('未找到绑定信息')]
+    assert result.reactions == [
+        (result.message_id, '307', True),
+        (result.message_id, '307', False),
+        (result.message_id, '479', True),
     ]
 
 
-async def test_query_skips_reactions_for_private_chat(
-    query_context: tuple[Bot, Event, AsyncMock], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
+async def test_denied_group_query_does_not_react(monkeypatch: pytest.MonkeyPatch) -> None:
+    from arclet.cithun import Permission  # type: ignore[import-untyped]  # noqa: PLC0415
+    from nonebot_plugin_permission import system  # type: ignore[import-untyped]  # noqa: PLC0415
+    from nonebot_plugin_uninfo import SupportScope  # noqa: PLC0415
+    from nonebot_plugin_user import get_user  # noqa: PLC0415
 
-    bot, event, reaction = query_context
-    monkeypatch.setattr(progress, 'get_target', MagicMock(return_value=SimpleNamespace(private=True, channel=False)))
-    async with progress.query_progress(bot, event) as feedback:
-        feedback.success = True
-        feedback.alias_match = True
-    reaction.assert_not_awaited()
+    user_id = 31003
+    user = await get_user(SupportScope.qq_client, str(user_id))
+    subject = await system.get_or_create_user(f'user:{user.id}', user.name)
+    await system.assign(subject, 'tetris.TETRIO.query', Permission.NONE, deny_mask=Permission.AVAILABLE)
+    async with group_query(monkeypatch) as result:
+        await result.run('plainplayer', user_id=user_id)
+    assert result.replies == [Message('你没有执行此命令的权限')]
+    assert result.reactions == []

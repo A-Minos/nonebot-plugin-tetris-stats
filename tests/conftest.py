@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncIterator
 
 import nonebot
 import pytest
@@ -22,3 +23,18 @@ async def after_nonebot_init(after_nonebot_init: None) -> None:  # noqa: ARG001
     driver.register_adapter(OnebotV11Adapter)
 
     nonebot.load_from_toml('pyproject.toml')
+
+
+@pytest.fixture(scope='module')
+async def tetrio_command_database() -> AsyncIterator[None]:
+    from nonebot_plugin_orm import Model, get_session  # noqa: PLC0415
+    from nonebot_plugin_permission import system  # type: ignore[import-untyped]  # noqa: PLC0415
+
+    async with get_session() as session:
+        connection = await session.connection()
+        engine = connection.engine
+        await connection.run_sync(Model.metadata.create_all)
+        await session.commit()
+    await system.load()
+    yield
+    await engine.dispose()

@@ -1,4 +1,4 @@
-from typing import Annotated, TypeAlias
+from typing import TYPE_CHECKING, Annotated, TypeAlias
 
 from arclet.alconna import Arg
 from nonebot.params import Depends
@@ -18,22 +18,22 @@ from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
 
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
-async def resolve_player_target(who: str) -> tuple[Player, str | None]:
-    uid = None
-    if not who.startswith('~'):
-        async with get_session() as session:
-            entry = await session.get(TETRIOPlayerAlias, who)
-        if entry is not None:
-            uid = entry.uid
-    try:
-        return get_player(uid or who.removeprefix('~')), who if uid is not None else None
-    except MessageFormatError as error:
-        await UniMessage(error.render()).finish()
+
+async def resolve_player_target(who: str, session: 'AsyncSession') -> tuple[Player, str | None]:
+    if not who.startswith('~') and (entry := await session.get(TETRIOPlayerAlias, who)) is not None:
+        return get_player(entry.uid), who
+    return get_player(who.removeprefix('~')), None
 
 
 async def resolve_player(who: str) -> Player:
-    player, alias = await resolve_player_target(who)
+    try:
+        async with get_session() as session:
+            player, alias = await resolve_player_target(who, session)
+    except MessageFormatError as error:
+        await UniMessage(error.render()).finish()
     if alias is not None:
         await UniMessage.i18n(Lang.alias.resolving, alias=alias).send()
     return player

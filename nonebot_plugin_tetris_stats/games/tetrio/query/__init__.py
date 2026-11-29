@@ -1,8 +1,7 @@
 from datetime import timedelta
+from typing import get_args
 
 from arclet.alconna import Arg
-from nonebot import get_driver
-from nonebot.adapters import Bot, Event
 from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import Args, At, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import Image, UniMessage
@@ -25,11 +24,9 @@ from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
 from ..typedefs import Template
-from .progress import query_progress
+from .progress import QueryProgressDep
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
-
-driver = get_driver()
 
 command.add(
     Subcommand(
@@ -87,10 +84,9 @@ async def make_query_result(player: Player, template: Template, compare_delta: t
 @assign('TETRIO.query')
 async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
-    bot: Bot,
-    event: Event,
+    progress: QueryProgressDep,
     matcher: Matcher,
-    who: At | Me,
+    who: At | str,
     event_session: Uninfo,
     template: Template | None = None,
     compare: timedelta | None = None,
@@ -100,72 +96,34 @@ async def _(  # noqa: PLR0913, PLR0917
         command_args.append(f'--template {template}')
     if compare is not None:
         command_args.append(f'--compare {compare}')
-    async with (
-        query_progress(bot, event) as feedback,
-        trigger(
-            session_persist_id=await get_session_persist_id(event_session),
-            game_platform=GAME_TYPE,
-            command_type='query',
-            command_args=command_args,
-        ),
+    alias = None
+    warning: UniMessage = UniMessage()
+    async with trigger(
+        session_persist_id=await get_session_persist_id(event_session),
+        game_platform=GAME_TYPE,
+        command_type='query',
+        command_args=command_args,
     ):
         async with get_session() as session:
-            bind = await query_bind_info(
-                session=session,
-                user=await get_user(event_session.scope, who.target if isinstance(who, At) else event.get_user_id()),
-                game_platform=GAME_TYPE,
-            )
+            if isinstance(who, At) or who in get_args(Me):
+                target = await get_user(event_session.scope, who.target) if isinstance(who, At) else user
+                bind = await query_bind_info(session=session, user=target, game_platform=GAME_TYPE)
+                if bind is None:
+                    await matcher.finish(Lang.bind.not_found())
+                player = Player(user_id=bind.game_account, trust=True)
+                if not bind.verify:
+                    warning = UniMessage.i18n(Lang.interaction.warning.unverified)
+            else:
+                player, alias = await resolve_player_target(who, session)
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        if bind is None:
-            await matcher.finish(Lang.bind.not_found())
-        player = Player(user_id=bind.game_account, trust=True)
         result = await make_query_result(player, template or 'v1', compare_delta)
-        warning = UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()
-        if not bind.verify and not result.has(Image):
+        if warning and not result.has(Image):
             warning += '\n'
         await (warning + result).send()
-        feedback.success = True
-        await matcher.finish()
-
-
-@assign('TETRIO.query')
-async def _(  # noqa: PLR0913, PLR0917
-    user: NBUser,
-    bot: Bot,
-    event: Event,
-    matcher: Matcher,
-    event_session: Uninfo,
-    who: str,
-    template: Template | None = None,
-    compare: timedelta | None = None,
-):
-    command_args: list[str] = []
-    if template is not None:
-        command_args.append(f'--template {template}')
-    if compare is not None:
-        command_args.append(f'--compare {compare}')
-    async with (
-        query_progress(bot, event) as feedback,
-        trigger(
-            session_persist_id=await get_session_persist_id(event_session),
-            game_platform=GAME_TYPE,
-            command_type='query',
-            command_args=command_args,
-        ),
-    ):
-        player, alias = await resolve_player_target(who)
-        async with get_session() as session:
-            if template is None:
-                template = await session.scalar(
-                    select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
-                )
-            compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        result = await make_query_result(player, template or 'v1', compare_delta)
-        await result.send()
-        feedback.success = True
-        feedback.alias_match = alias is not None
+        if progress is not None:
+            progress.mark_sent(alias_match=alias is not None)
         await matcher.finish()

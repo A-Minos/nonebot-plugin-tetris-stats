@@ -63,21 +63,6 @@ def success(username: str, uid: str) -> Response:
     )
 
 
-@pytest.fixture(scope='module')
-async def alias_database() -> AsyncIterator[None]:
-    from nonebot_plugin_orm import Model, get_session  # noqa: PLC0415
-    from nonebot_plugin_permission import system  # type: ignore[import-untyped]  # noqa: PLC0415
-
-    async with get_session() as session:
-        connection = await session.connection()
-        engine = connection.engine
-        await connection.run_sync(Model.metadata.create_all)
-        await session.commit()
-    await system.load()
-    yield
-    await engine.dispose()
-
-
 @pytest.fixture
 async def tetrio_http(monkeypatch: pytest.MonkeyPatch) -> 'AsyncIterator[Responses]':
     from nonebot_plugin_tetris_stats.games.tetrio.api import cache  # noqa: PLC0415
@@ -97,7 +82,10 @@ async def tetrio_http(monkeypatch: pytest.MonkeyPatch) -> 'AsyncIterator[Respons
 
 
 @pytest.fixture
-async def command_replies(monkeypatch: pytest.MonkeyPatch, alias_database: None) -> 'AsyncIterator[Dispatch]':  # noqa: ARG001
+async def command_replies(
+    monkeypatch: pytest.MonkeyPatch,
+    tetrio_command_database: None,  # noqa: ARG001
+) -> 'AsyncIterator[Dispatch]':
     from nonebot_plugin_alconna import UniMessage  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
@@ -364,7 +352,7 @@ async def alias_sessions(
     from nonebot_plugin_uninfo import orm as uninfo_orm  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats import db  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.games.tetrio import alias  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import alias, query  # noqa: PLC0415
 
     engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "aliases.db"}')
 
@@ -379,6 +367,7 @@ async def alias_sessions(
             await connection.run_sync(Model.metadata.create_all)
         sessions = async_sessionmaker(engine)
         monkeypatch.setattr(alias, 'get_session', sessions)
+        monkeypatch.setattr(query, 'get_session', sessions)
         # Keep concurrent session and trigger writes off the shared in-memory SQLite connection.
         monkeypatch.setattr(uninfo_orm, 'get_session', sessions)
         monkeypatch.setattr(db, 'get_session', sessions)
