@@ -171,6 +171,12 @@ async def allow_alias_management(user_id: int) -> None:
     await system.assign(subject, 'tetris.TETRIO.alias.*', Permission.VISIT | Permission.AVAILABLE)
 
 
+def assert_alias_list_replies(replies: list[str], alias: str, expected: set[str]) -> None:
+    notice, listed = replies
+    assert notice == alias_notice(alias)
+    assert set(listed.splitlines()) == expected
+
+
 async def test_alias_command_lifecycle(
     command_sender: 'Sender', command_replies: 'Dispatch', tetrio_http: 'Responses'
 ) -> None:
@@ -200,23 +206,19 @@ async def test_alias_command_lifecycle(
     assert await command_replies(other, 'iostats DTG --template v2') == [alias_notice('DTG'), OTHER_UID]
     assert await command_sender(other, 'ioalias list ~未登记') == '用户名/ID不合法'
     assert set((await command_sender(manager, 'ioalias list renamed')).splitlines()) == {'dtg', 'second'}
-    notice, listed = await command_replies(manager, 'IO ALIAS list dtg')
-    assert notice == alias_notice('dtg')
-    assert set(listed.splitlines()) == {'dtg', 'second'}
+    assert_alias_list_replies(await command_replies(manager, 'IO ALIAS list dtg'), 'dtg', {'dtg', 'second'})
     assert await command_sender(manager, 'ioalias list ~dtg') == 'DTG'
     assert await command_sender(manager, f'ioalias list {UNRANKED_UID}') == '该玩家没有共用别名。'
     assert await command_sender(manager, f'ioalias add {OTHER_UID} renamed') == f'已保存 {OTHER_UID}。'
     assert await command_replies(other, f'iostats {OTHER_UID} --template v2') == [alias_notice(OTHER_UID), UID]
     assert await command_sender(other, f'iostats ~{OTHER_UID} --template v2') == OTHER_UID
-    notice, listed = await command_replies(manager, f'ioalias list {OTHER_UID}')
-    assert notice == alias_notice(OTHER_UID)
-    assert set(listed.splitlines()) == {'dtg', 'second', OTHER_UID}
+    assert_alias_list_replies(
+        await command_replies(manager, f'ioalias list {OTHER_UID}'), OTHER_UID, {'dtg', 'second', OTHER_UID}
+    )
     assert await command_sender(manager, f'ioalias remove {OTHER_UID}') == f'已删除 {OTHER_UID}。'
     assert await command_sender(manager, 'ioalias add 我 renamed') == '已保存 我。'
     assert await command_sender(other, 'iostats 我 --template v2') == '未找到绑定信息'
-    notice, listed = await command_replies(manager, 'ioalias list 我')
-    assert notice == alias_notice('我')
-    assert '我' in listed.splitlines()
+    assert_alias_list_replies(await command_replies(manager, 'ioalias list 我'), '我', {'dtg', 'second', '我'})
     assert await command_sender(manager, 'ioalias remove 我') == '已删除 我。'
     assert await command_sender(other, 'ioalias remove DTG') == denied
     await allow_alias_management(other)
