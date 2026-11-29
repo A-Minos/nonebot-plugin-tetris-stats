@@ -1,6 +1,6 @@
 from asyncio import CancelledError, create_task, get_running_loop, timeout, timeout_at
 from asyncio import Event as AsyncEvent
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -45,10 +45,9 @@ async def _show_while_pending(bot: 'Bot', event: 'Event', done: AsyncEvent) -> N
     deadline = get_running_loop().time() + _DELAY
     received = await _set_reaction(bot, event, _RECEIVED_FACE, delete=False)
     try:
-        async with timeout_at(deadline):
-            await done.wait()
-    except TimeoutError:
-        pass
+        with suppress(TimeoutError):
+            async with timeout_at(deadline):
+                await done.wait()
     finally:
         if received:
             await _set_reaction(bot, event, _RECEIVED_FACE, delete=True)

@@ -28,7 +28,7 @@ def query_context(monkeypatch: pytest.MonkeyPatch) -> tuple[Bot, Event, AsyncMoc
 
 @pytest.mark.parametrize('alias_match', [False, True])
 async def test_fast_query_leaves_only_terminal_reactions(
-    query_context: tuple[Bot, Event, AsyncMock], alias_match: bool
+    query_context: tuple[Bot, Event, AsyncMock], *, alias_match: bool
 ) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio.query import progress  # noqa: PLC0415
 
