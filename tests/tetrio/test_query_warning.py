@@ -69,7 +69,7 @@ async def test_bound_query_warns_only_for_unverified_account(
     monkeypatch.setattr(query, 'query_bind_info', fake_query_bind_info)
     monkeypatch.setattr(query, 'resolve_compare_delta', fake_resolve_compare_delta)
     monkeypatch.setattr(query, 'make_query_result', fake_make_query_result)
-    monkeypatch.setattr(UniMessage, 'finish', capture_finish)
+    monkeypatch.setattr(UniMessage, 'send', capture_send)
 
     bound_query_handler = next(handler.call for handler in alc.handlers if handler.call.__module__ == query.__name__)
     raw_message = 'tstats tetrio query 我'
