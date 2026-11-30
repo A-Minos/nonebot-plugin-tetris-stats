@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
-from ...utils.exception import CommandFailedError, MessageFormatError, NeedCatchError
+from ...utils.exception import NeedCatchError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
@@ -28,11 +28,7 @@ async def _resolve_player(who: str) -> Player:
             who = entry.uid
     else:
         who = who.removeprefix('~')
-    try:
-        return get_player(who)
-    except MessageFormatError as error:
-        await UniMessage(error.render()).send()
-        raise CommandFailedError from None
+    return get_player(who)
 
 
 PlayerDep: TypeAlias = Annotated[Player, Depends(_resolve_player)]
