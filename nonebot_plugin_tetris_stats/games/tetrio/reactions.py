@@ -1,4 +1,4 @@
-from asyncio import FIRST_COMPLETED, get_running_loop, timeout, wait
+from asyncio import FIRST_COMPLETED, get_running_loop, shield, wait
 from typing import TYPE_CHECKING
 
 from nonebot import get_driver, logger
@@ -21,24 +21,19 @@ _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', '
 _COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
 
 
-async def add_reaction(bot: Bot, event: Event, face: str) -> None:
-    try:
-        async with timeout(1.0):
-            await message_reaction(face, event=event, bot=bot)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug(f'TETR.IO query reaction unavailable: {type(exc).__name__}')
-
-
+@logger.catch
 async def _run_reactions(bot: Bot, event: Event, allowed_at: 'Future[float]', completed: 'Future[str | None]') -> None:
-    await add_reaction(bot, event, '307')
-    await wait((allowed_at, completed), return_when=FIRST_COMPLETED)
-    if not completed.done():
-        remaining = allowed_at.result() + 1.5 - get_running_loop().time()
-        await wait((completed,), timeout=max(0, remaining))
+    try:
+        await message_reaction('307', event=event, bot=bot)
+        await wait((allowed_at, completed), return_when=FIRST_COMPLETED)
         if not completed.done():
-            await add_reaction(bot, event, '373')
-    if face := await completed:
-        await add_reaction(bot, event, face)
+            remaining = allowed_at.result() + 1.5 - get_running_loop().time()
+            await wait((completed,), timeout=max(0, remaining))
+            if not completed.done():
+                await message_reaction('373', event=event, bot=bot)
+    finally:
+        if face := await shield(completed):
+            await message_reaction(face, event=event, bot=bot)
 
 
 async def _complete_cancelled_query(state: T_State) -> 'AsyncIterator[None]':

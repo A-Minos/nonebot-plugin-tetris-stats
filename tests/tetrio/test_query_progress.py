@@ -185,6 +185,33 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(
     ]
 
 
+async def test_alias_reaction_error_stops_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_orm import get_session  # noqa: PLC0415
+
+    from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias  # noqa: PLC0415
+
+    async with get_session() as session:
+        await session.merge(TETRIOPlayerAlias(alias='reactionerror', uid=_ALIAS_UID))
+        await session.commit()
+
+    async with group_query(monkeypatch) as result:
+
+        async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
+            if face == '269' and add:
+                message = 'bridge failed to react'
+                raise RuntimeError(message)
+
+        result.on_reaction = reaction
+        await result.run('iostats reactionerror --template v2')
+
+    assert result.replies == []
+    assert result.reactions == [
+        (result.message_id, '307', True),
+        (result.message_id, '269', True),
+        (result.message_id, '479', True),
+    ]
+
+
 async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415

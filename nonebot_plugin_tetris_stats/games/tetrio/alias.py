@@ -1,10 +1,9 @@
 from typing import Annotated, TypeAlias
 
 from arclet.alconna import Arg
-from nonebot.adapters import Bot, Event
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import UniMessage
+from nonebot_plugin_alconna.uniseg import UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -18,15 +17,14 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import add_reaction
 
 
-async def _resolve_player(who: str, bot: Bot, event: Event) -> Player:
+async def _resolve_player(who: str) -> Player:
     if not who.startswith('~'):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
         if entry is not None:
-            await add_reaction(bot, event, '269')
+            await message_reaction('269')
             who = entry.uid
     else:
         who = who.removeprefix('~')
