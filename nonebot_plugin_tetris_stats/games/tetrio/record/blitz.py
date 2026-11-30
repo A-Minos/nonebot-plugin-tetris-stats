@@ -29,7 +29,7 @@ from ..alias import PlayerDep
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
-from ..reactions import mark_query_failed, query_reactions
+from ..reactions import mark_query_failed
 from . import command
 
 command.add(Option('--blitz', dest='blitz', help_text=Lang.command.tetrio.record.options.blitz.help.cast()))
@@ -41,7 +41,7 @@ alc.shortcut(
 )
 
 
-@assign('TETRIO.record.blitz', parameterless=query_reactions)
+@assign('TETRIO.record.blitz')
 async def _(  # noqa: PLR0913, PLR0917
     event: Event,
     matcher: Matcher,
@@ -74,7 +74,7 @@ async def _(  # noqa: PLR0913, PLR0917
         ).finish()
 
 
-@assign('TETRIO.record.blitz', parameterless=query_reactions)
+@assign('TETRIO.record.blitz')
 async def _(
     player: PlayerDep,
     event_session: Uninfo,

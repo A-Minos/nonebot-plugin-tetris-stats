@@ -18,7 +18,7 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import mark_alias_matched, mark_query_failed, query_reactions
+from .reactions import mark_alias_matched, mark_query_failed
 
 
 async def _resolve_player(who: str, state: T_State) -> Player:
@@ -103,7 +103,7 @@ async def _(alias: str, event_session: Uninfo):
         await UniMessage(Lang.alias.removed(alias=alias)).finish()
 
 
-@assign('TETRIO.alias.list', parameterless=query_reactions)
+@assign('TETRIO.alias.list')
 async def _(player: PlayerDep, event_session: Uninfo):
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),

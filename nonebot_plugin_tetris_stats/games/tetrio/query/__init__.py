@@ -22,7 +22,7 @@ from ..alias import PlayerDep
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
-from ..reactions import mark_query_failed, query_reactions
+from ..reactions import mark_query_failed
 from ..typedefs import Template
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
@@ -80,7 +80,7 @@ async def make_query_result(player: Player, template: Template, compare_delta: t
     return None
 
 
-@assign('TETRIO.query', parameterless=query_reactions)
+@assign('TETRIO.query')
 async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
     matcher: Matcher,
@@ -121,7 +121,7 @@ async def _(  # noqa: PLR0913, PLR0917
         await (warning + result).finish()
 
 
-@assign('TETRIO.query', parameterless=query_reactions)
+@assign('TETRIO.query')
 async def _(
     user: NBUser,
     player: PlayerDep,

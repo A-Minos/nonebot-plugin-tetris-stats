@@ -29,7 +29,7 @@ from ..alias import PlayerDep
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
-from ..reactions import mark_query_failed, query_reactions
+from ..reactions import mark_query_failed
 from . import command
 
 command.add(Option('--40l', dest='sprint', help_text=Lang.command.tetrio.record.options.sprint.help.cast()))
@@ -41,7 +41,7 @@ alc.shortcut(
 )
 
 
-@assign('TETRIO.record.sprint', parameterless=query_reactions)
+@assign('TETRIO.record.sprint')
 async def _(  # noqa: PLR0913, PLR0917
     event: Event,
     matcher: Matcher,
@@ -74,7 +74,7 @@ async def _(  # noqa: PLR0913, PLR0917
         ).finish()
 
 
-@assign('TETRIO.record.sprint', parameterless=query_reactions)
+@assign('TETRIO.record.sprint')
 async def _(
     player: PlayerDep,
     event_session: Uninfo,

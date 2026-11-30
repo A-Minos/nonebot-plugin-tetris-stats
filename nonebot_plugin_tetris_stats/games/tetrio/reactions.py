@@ -1,5 +1,4 @@
-from asyncio import Event as AsyncEvent
-from asyncio import get_running_loop, timeout, wait
+from asyncio import FIRST_COMPLETED, get_running_loop, timeout, wait
 from typing import TYPE_CHECKING
 
 from nonebot import get_driver, logger
@@ -11,11 +10,12 @@ from nonebot.typing import T_State
 from nonebot_plugin_alconna import ALCONNA_RESULT
 from nonebot_plugin_alconna.uniseg import get_target, message_reaction
 
+from ...permission import COMMAND_ALLOWED_AT
 from .. import alc
 
 if TYPE_CHECKING:
     from asyncio import Future
-    from collections.abc import AsyncGenerator
+    from collections.abc import AsyncIterator
 
 _DELAY = 1.5
 _REACTION_TIMEOUT = 1.0
@@ -26,8 +26,7 @@ _FAILURE_FACE = '479'
 _ALIAS_MATCH_FACE = '269'
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
-_RECEIVED_KEY = 'tetris_stats.tetrio.query_received'
-_STATE_KEY = 'tetris_stats.tetrio.query_reactions'
+_COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
 _FAILED_KEY = 'tetris_stats.tetrio.query_failed'
 _ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
 
@@ -48,20 +47,16 @@ async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
         logger.debug(f'TETR.IO query reaction unavailable: {type(exc).__name__}')
 
 
-async def _acknowledge(bot: Bot, event: Event, received: AsyncEvent) -> None:
-    try:
-        await _add_reaction(bot, event, _RECEIVED_FACE)
-    finally:
-        received.set()
-
-
 async def _run_reactions(
-    bot: Bot, event: Event, received: AsyncEvent, completed: 'Future[tuple[str, ...]]', deadline: float
+    bot: Bot, event: Event, allowed_at: 'Future[float]', completed: 'Future[tuple[str, ...]]'
 ) -> None:
-    await received.wait()
-    await wait((completed,), timeout=max(0, deadline - get_running_loop().time()))
+    await _add_reaction(bot, event, _RECEIVED_FACE)
+    await wait((allowed_at, completed), return_when=FIRST_COMPLETED)
     if not completed.done():
-        await _add_reaction(bot, event, _WAITING_FACE)
+        remaining = allowed_at.result() + _DELAY - get_running_loop().time()
+        await wait((completed,), timeout=max(0, remaining))
+        if not completed.done():
+            await _add_reaction(bot, event, _WAITING_FACE)
     for face in await completed:
         await _add_reaction(bot, event, face)
 
@@ -77,45 +72,46 @@ def _can_react(bot: Bot, event: Event) -> bool:
     return not target.private and not target.channel
 
 
+async def _complete_cancelled_query(state: T_State) -> 'AsyncIterator[None]':
+    try:
+        yield
+    finally:
+        completed: Future[tuple[str, ...]] | None = state.get(_COMPLETED_KEY)
+        if completed is not None and not completed.done():
+            completed.set_result(())
+
+
 @run_preprocessor
-async def _(bot: Bot, event: Event, matcher: Matcher, state: T_State) -> None:
+async def _(
+    bot: Bot,
+    event: Event,
+    matcher: Matcher,
+    state: T_State,
+    *,
+    _cleanup: None = Depends(_complete_cancelled_query, use_cache=False),
+) -> None:
     if not isinstance(matcher, alc):
         return
     matches = state[ALCONNA_RESULT].result
     if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS) and _can_react(bot, event):
-        received = AsyncEvent()
-        state[_RECEIVED_KEY] = received
-        get_driver().task_group.start_soon(_acknowledge, bot, event, received)
-
-
-async def _start_query_reactions(bot: Bot, event: Event, state: T_State) -> 'AsyncGenerator[None]':
-    received: AsyncEvent | None = state.get(_RECEIVED_KEY)
-    if received is None:
-        yield
-        return
-
-    loop = get_running_loop()
-    completed: Future[tuple[str, ...]] = loop.create_future()
-    state[_STATE_KEY] = completed
-    get_driver().task_group.start_soon(_run_reactions, bot, event, received, completed, loop.time() + _DELAY)
-    try:
-        yield
-    finally:
-        # A cancelled query has no terminal reaction.
-        if not completed.done():
-            completed.set_result(())
-
-
-query_reactions = (Depends(_start_query_reactions),)
+        loop = get_running_loop()
+        allowed_at: Future[float] = loop.create_future()
+        completed: Future[tuple[str, ...]] = loop.create_future()
+        state[COMMAND_ALLOWED_AT] = allowed_at
+        state[_COMPLETED_KEY] = completed
+        get_driver().task_group.start_soon(_run_reactions, bot, event, allowed_at, completed)
 
 
 @run_postprocessor
 async def _(state: T_State, exception: Exception | None) -> None:
-    completed: Future[tuple[str, ...]] | None = state.get(_STATE_KEY)
+    completed: Future[tuple[str, ...]] | None = state.get(_COMPLETED_KEY)
     if completed is None:
         return
+    allowed_at: Future[float] = state[COMMAND_ALLOWED_AT]
     faces: tuple[str, ...]
-    if exception is not None or state.get(_FAILED_KEY):
+    if not allowed_at.done():
+        faces = ()
+    elif exception is not None or state.get(_FAILED_KEY):
         faces = (_FAILURE_FACE,)
     else:
         faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if state.get(_ALIAS_MATCHED_KEY) else (_SUCCESS_FACE,)
