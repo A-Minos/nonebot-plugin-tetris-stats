@@ -65,8 +65,8 @@ class DoNotCatchError(TetrisStatsError):
     """不应该被捕获的异常基类"""
 
 
-class QueryFailedError(DoNotCatchError):
-    """查询失败"""
+class CommandFailedError(DoNotCatchError):
+    """命令执行失败"""
 
 
 class WhatTheFuckError(DoNotCatchError):

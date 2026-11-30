@@ -14,7 +14,7 @@ from sqlalchemy import select
 from ....db import query_bind_info, resolve_compare_delta, trigger
 from ....i18n import Lang
 from ....utils.duration import parse_duration
-from ....utils.exception import FallbackError, QueryFailedError
+from ....utils.exception import CommandFailedError, FallbackError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
@@ -107,7 +107,7 @@ async def _(
             )
             if bind is None:
                 await Matcher.send(Lang.bind.not_found())
-                raise QueryFailedError
+                raise CommandFailedError
             player = Player(user_id=bind.game_account, trust=True)
             if not bind.verify:
                 warning = UniMessage.i18n(Lang.interaction.warning.unverified)

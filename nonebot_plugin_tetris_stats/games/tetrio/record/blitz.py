@@ -15,7 +15,7 @@ from yarl import URL
 
 from ....db import query_bind_info, trigger
 from ....i18n import Lang
-from ....utils.exception import QueryFailedError, RecordNotFoundError, RequestError
+from ....utils.exception import CommandFailedError, RecordNotFoundError, RequestError
 from ....utils.host import get_self_netloc
 from ....utils.lang import get_lang
 from ....utils.metrics import get_metrics
@@ -64,7 +64,7 @@ async def _(
             )
         if bind is None:
             await Matcher.send(Lang.bind.not_found())
-            raise QueryFailedError
+            raise CommandFailedError
         player = Player(user_id=bind.game_account, trust=True)
         await (
             (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage())
