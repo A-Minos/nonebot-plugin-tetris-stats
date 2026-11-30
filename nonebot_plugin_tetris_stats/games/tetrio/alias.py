@@ -18,7 +18,7 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import add_reaction, can_react
+from .reactions import add_reaction
 
 
 async def _resolve_player(who: str, bot: Bot, event: Event) -> Player:
@@ -26,8 +26,7 @@ async def _resolve_player(who: str, bot: Bot, event: Event) -> Player:
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
         if entry is not None:
-            if can_react(bot, event):
-                await add_reaction(bot, event, '269')
+            await add_reaction(bot, event, '269')
             who = entry.uid
     else:
         who = who.removeprefix('~')

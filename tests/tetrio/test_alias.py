@@ -85,6 +85,7 @@ async def tetrio_http(monkeypatch: pytest.MonkeyPatch) -> 'AsyncIterator[Respons
 async def command_replies(
     monkeypatch: pytest.MonkeyPatch,
     tetrio_command_database: None,  # noqa: ARG001
+    mock_reactions: None,  # noqa: ARG001
 ) -> 'AsyncIterator[Dispatch]':
     from nonebot_plugin_alconna import UniMessage  # noqa: PLC0415
 

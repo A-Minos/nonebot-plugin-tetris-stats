@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from nonebot_plugin_tetris_stats.games.tetrio.api import Player
     from nonebot_plugin_tetris_stats.games.tetrio.api.player import RecordType
 
+pytestmark = pytest.mark.usefixtures('mock_reactions')
+
 USER_IDS = count(1000)
 MESSAGE_IDS = count(1000)
 DENIED = '你没有执行此命令的权限'

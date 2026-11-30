@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncIterator
+from unittest.mock import AsyncMock, Mock
 
 import nonebot
 import pytest
@@ -23,6 +24,14 @@ async def after_nonebot_init(after_nonebot_init: None) -> None:  # noqa: ARG001
     driver.register_adapter(OnebotV11Adapter)
 
     nonebot.load_from_toml('pyproject.toml')
+
+
+@pytest.fixture
+def mock_reactions(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio import reactions  # noqa: PLC0415
+
+    monkeypatch.setattr(type(nonebot.get_driver()), 'task_group', property(lambda _: Mock()))
+    monkeypatch.setattr(reactions, 'message_reaction', AsyncMock())
 
 
 @pytest.fixture(scope='module')

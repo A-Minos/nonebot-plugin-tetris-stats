@@ -13,7 +13,7 @@ from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment
 from nonebot.message import handle_event
 from tarina.lang import lang  # type: ignore[import-untyped]
 
-from tests.fake_event import FakeGroupMessageEvent
+from tests.fake_event import FakeGroupMessageEvent, FakePrivateMessageEvent
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -34,9 +34,10 @@ class GroupQuery:
     on_reaction: 'Callable[[str, bool], Awaitable[None]] | None' = None
     send_error: Exception | None = None
 
-    async def run(self, command: str | Message, *, user_id: int = 31001) -> None:
+    async def run(self, command: str | Message, *, user_id: int = 31001, private: bool = False) -> None:
         message = Message(command)
-        event = FakeGroupMessageEvent(
+        event_type = FakePrivateMessageEvent if private else FakeGroupMessageEvent
+        event = event_type(
             message=message,
             original_message=message,
             raw_message=str(message),
@@ -145,7 +146,10 @@ async def test_query_reacts_to_the_original_message_after_sending_one_reply(
     assert result.reactions == [(result.message_id, face, add) for face, add in expected]
 
 
-async def test_alias_reacts_while_query_is_running_even_if_it_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize('private', [False, True])
+async def test_alias_reacts_while_query_is_running_even_if_it_fails(
+    monkeypatch: pytest.MonkeyPatch, *, private: bool
+) -> None:
     from nonebot_plugin_orm import get_session  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
@@ -171,7 +175,7 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(monkeypatch:
 
         result.on_reaction = reaction
         monkeypatch.setattr(query, 'make_query_image_v2', render)
-        await wait_for(result.run('iostats failingqueryalias --template v2'), 2)
+        await wait_for(result.run('iostats failingqueryalias --template v2', private=private), 2)
 
     assert result.replies == [Message(error)]
     assert result.reactions == [

@@ -8,7 +8,7 @@ from nonebot.message import run_postprocessor, run_preprocessor
 from nonebot.params import Depends
 from nonebot.typing import T_State
 from nonebot_plugin_alconna import ALCONNA_RESULT
-from nonebot_plugin_alconna.uniseg import get_target, message_reaction
+from nonebot_plugin_alconna.uniseg import message_reaction
 
 from ...permission import COMMAND_ALLOWED_AT
 from .. import alc
@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from asyncio import Future
     from collections.abc import AsyncIterator
 
-_QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
 _COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
 
@@ -42,17 +41,6 @@ async def _run_reactions(bot: Bot, event: Event, allowed_at: 'Future[float]', co
         await add_reaction(bot, event, face)
 
 
-def can_react(bot: Bot, event: Event) -> bool:
-    if bot.adapter.get_name() not in _QQ_ADAPTERS:
-        return False
-    try:
-        target = get_target(event, bot)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug(f'TETR.IO query reaction target unavailable: {type(exc).__name__}')
-        return False
-    return not target.private and not target.channel
-
-
 async def _complete_cancelled_query(state: T_State) -> 'AsyncIterator[None]':
     try:
         yield
@@ -74,7 +62,7 @@ async def _(
     if not isinstance(matcher, alc):
         return
     matches = state[ALCONNA_RESULT].result
-    if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS) and can_react(bot, event):
+    if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS):
         loop = get_running_loop()
         allowed_at: Future[float] = loop.create_future()
         completed: Future[str | None] = loop.create_future()
