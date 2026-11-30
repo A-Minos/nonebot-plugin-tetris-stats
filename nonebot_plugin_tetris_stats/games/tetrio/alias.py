@@ -1,8 +1,8 @@
-from typing import TYPE_CHECKING, Annotated, TypeAlias
+from typing import Annotated, TypeAlias
 
 from arclet.alconna import Arg
+from nonebot.adapters import Bot, Event
 from nonebot.params import Depends
-from nonebot.typing import T_State
 from nonebot_plugin_alconna import Args, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -18,20 +18,16 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import ALIAS_MATCHED_KEY
-
-if TYPE_CHECKING:
-    from asyncio import Future
+from .reactions import add_reaction, can_react
 
 
-async def _resolve_player(who: str, state: T_State) -> Player:
+async def _resolve_player(who: str, bot: Bot, event: Event) -> Player:
     if not who.startswith('~'):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
         if entry is not None:
-            alias_matched: Future[None] | None = state.get(ALIAS_MATCHED_KEY)
-            if alias_matched is not None:
-                alias_matched.set_result(None)
+            if can_react(bot, event):
+                await add_reaction(bot, event, '269')
             who = entry.uid
     else:
         who = who.removeprefix('~')

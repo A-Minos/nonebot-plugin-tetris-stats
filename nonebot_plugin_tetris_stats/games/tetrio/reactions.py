@@ -20,10 +20,9 @@ if TYPE_CHECKING:
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
 _COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
-ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
 
 
-async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
+async def add_reaction(bot: Bot, event: Event, face: str) -> None:
     try:
         async with timeout(1.0):
             await message_reaction(face, event=event, bot=bot)
@@ -31,30 +30,19 @@ async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
         logger.debug(f'TETR.IO query reaction unavailable: {type(exc).__name__}')
 
 
-async def _run_reactions(
-    bot: Bot, event: Event, allowed_at: 'Future[float]', alias_matched: 'Future[None]', completed: 'Future[str | None]'
-) -> None:
-    await _add_reaction(bot, event, '307')
+async def _run_reactions(bot: Bot, event: Event, allowed_at: 'Future[float]', completed: 'Future[str | None]') -> None:
+    await add_reaction(bot, event, '307')
     await wait((allowed_at, completed), return_when=FIRST_COMPLETED)
-    if allowed_at.done():
-        loop = get_running_loop()
-        deadline: float | None = allowed_at.result() + 1.5
-        pending: set[Future[None] | Future[str | None]] = {alias_matched, completed}
-        while True:
-            remaining = None if deadline is None else max(0, deadline - loop.time())
-            done, pending = await wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
-            if alias_matched in done:
-                await _add_reaction(bot, event, '269')
-            if completed.done():
-                break
-            if not done:
-                deadline = None
-                await _add_reaction(bot, event, '373')
+    if not completed.done():
+        remaining = allowed_at.result() + 1.5 - get_running_loop().time()
+        await wait((completed,), timeout=max(0, remaining))
+        if not completed.done():
+            await add_reaction(bot, event, '373')
     if face := await completed:
-        await _add_reaction(bot, event, face)
+        await add_reaction(bot, event, face)
 
 
-def _can_react(bot: Bot, event: Event) -> bool:
+def can_react(bot: Bot, event: Event) -> bool:
     if bot.adapter.get_name() not in _QQ_ADAPTERS:
         return False
     try:
@@ -86,15 +74,13 @@ async def _(
     if not isinstance(matcher, alc):
         return
     matches = state[ALCONNA_RESULT].result
-    if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS) and _can_react(bot, event):
+    if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS) and can_react(bot, event):
         loop = get_running_loop()
         allowed_at: Future[float] = loop.create_future()
-        alias_matched: Future[None] = loop.create_future()
         completed: Future[str | None] = loop.create_future()
         state[COMMAND_ALLOWED_AT] = allowed_at
-        state[ALIAS_MATCHED_KEY] = alias_matched
         state[_COMPLETED_KEY] = completed
-        get_driver().task_group.start_soon(_run_reactions, bot, event, allowed_at, alias_matched, completed)
+        get_driver().task_group.start_soon(_run_reactions, bot, event, allowed_at, completed)
 
 
 @run_postprocessor
