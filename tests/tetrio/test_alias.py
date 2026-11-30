@@ -390,7 +390,7 @@ async def test_concurrent_alias_upserts(
         expected = UID if first == saved else other_uid
         assert stored.uid == expected
         triggers = await session.scalars(select(TriggerHistoricalDataV2.command_type))
-        assert list(triggers) == ['alias'] * (2 if other_uid == UID else 1)
+        assert list(triggers) == ['alias', 'alias']
 
 
 async def test_alias_for_unranked_player_stays_out_of_rank_index(

@@ -17,13 +17,6 @@ if TYPE_CHECKING:
     from asyncio import Future
     from collections.abc import AsyncIterator
 
-_DELAY = 1.5
-_REACTION_TIMEOUT = 1.0
-_RECEIVED_FACE = '307'
-_WAITING_FACE = '373'
-_SUCCESS_FACE = '478'
-_FAILURE_FACE = '479'
-_ALIAS_MATCH_FACE = '269'
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
 _COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
@@ -32,7 +25,7 @@ ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
 
 async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
     try:
-        async with timeout(_REACTION_TIMEOUT):
+        async with timeout(1.0):
             await message_reaction(face, event=event, bot=bot)
     except Exception as exc:  # noqa: BLE001
         logger.debug(f'TETR.IO query reaction unavailable: {type(exc).__name__}')
@@ -41,22 +34,22 @@ async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
 async def _run_reactions(
     bot: Bot, event: Event, allowed_at: 'Future[float]', alias_matched: 'Future[None]', completed: 'Future[str | None]'
 ) -> None:
-    await _add_reaction(bot, event, _RECEIVED_FACE)
+    await _add_reaction(bot, event, '307')
     await wait((allowed_at, completed), return_when=FIRST_COMPLETED)
     if allowed_at.done():
         loop = get_running_loop()
-        deadline: float | None = allowed_at.result() + _DELAY
+        deadline: float | None = allowed_at.result() + 1.5
         pending: set[Future[None] | Future[str | None]] = {alias_matched, completed}
         while True:
             remaining = None if deadline is None else max(0, deadline - loop.time())
             done, pending = await wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
             if alias_matched in done:
-                await _add_reaction(bot, event, _ALIAS_MATCH_FACE)
+                await _add_reaction(bot, event, '269')
             if completed.done():
                 break
             if not done:
                 deadline = None
-                await _add_reaction(bot, event, _WAITING_FACE)
+                await _add_reaction(bot, event, '373')
     if face := await completed:
         await _add_reaction(bot, event, face)
 
@@ -113,6 +106,6 @@ async def _(state: T_State, exception: Exception | None) -> None:
     if not allowed_at.done():
         completed.set_result(None)
     elif exception is not None:
-        completed.set_result(_FAILURE_FACE)
+        completed.set_result('479')
     else:
-        completed.set_result(_SUCCESS_FACE)
+        completed.set_result('478')

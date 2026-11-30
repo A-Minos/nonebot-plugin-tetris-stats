@@ -4,7 +4,6 @@ from nonebot.adapters import Bot
 from nonebot.matcher import Matcher
 from nonebot.message import run_postprocessor
 from nonebot.typing import T_Handler
-from nonebot.utils import flatten_exception_group
 from nonebot_plugin_alconna import AlcMatches, Alconna, At, CommandMeta, on_alconna
 
 from .. import ns
@@ -61,9 +60,5 @@ async def _(matcher: Matcher, matches: AlcMatches):
 
 
 @run_postprocessor
-async def _(matcher: Matcher, exception: Exception | None) -> None:
-    if exception is not None:
-        errors = flatten_exception_group(exception) if isinstance(exception, BaseExceptionGroup) else (exception,)
-        for error in errors:
-            if isinstance(error, NeedCatchError):
-                await matcher.send(error.render())
+async def _(matcher: Matcher, exception: NeedCatchError):
+    await matcher.send(exception.render())

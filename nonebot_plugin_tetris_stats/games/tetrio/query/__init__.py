@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from arclet.alconna import Arg
+from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import Args, At, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import Image, UniMessage
 from nonebot_plugin_orm import get_session
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from ....db import query_bind_info, resolve_compare_delta, trigger
 from ....i18n import Lang
 from ....utils.duration import parse_duration
-from ....utils.exception import BindNotFoundError, FallbackError
+from ....utils.exception import FallbackError, QueryFailedError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
@@ -99,10 +100,14 @@ async def _(
         command_args=command_args,
     ):
         async with get_session() as session:
-            target = await get_user(event_session.scope, who.target) if isinstance(who, At) else user
-            bind = await query_bind_info(session=session, user=target, game_platform=GAME_TYPE)
+            bind = await query_bind_info(
+                session=session,
+                user=await get_user(event_session.scope, who.target) if isinstance(who, At) else user,
+                game_platform=GAME_TYPE,
+            )
             if bind is None:
-                raise BindNotFoundError(Lang.bind.not_found)
+                await Matcher.send(Lang.bind.not_found())
+                raise QueryFailedError
             player = Player(user_id=bind.game_account, trust=True)
             if not bind.verify:
                 warning = UniMessage.i18n(Lang.interaction.warning.unverified)

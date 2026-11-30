@@ -53,10 +53,6 @@ class MessageFormatError(NeedCatchError):
     """用户发送的消息格式不正确"""
 
 
-class BindNotFoundError(NeedCatchError):
-    """没有找到要查询的游戏账号绑定"""
-
-
 class RecordNotFoundError(NeedCatchError):
     """找不到用户的某种记录"""
 
@@ -67,6 +63,10 @@ class FallbackError(NeedCatchError):
 
 class DoNotCatchError(TetrisStatsError):
     """不应该被捕获的异常基类"""
+
+
+class QueryFailedError(DoNotCatchError):
+    """查询失败"""
 
 
 class WhatTheFuckError(DoNotCatchError):

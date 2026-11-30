@@ -5,14 +5,12 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Literal, TypeVar, overload
 
-from nonebot.exception import FinishedException
 from nonebot.log import logger
 from nonebot_plugin_orm import AsyncSession, get_session
 from nonebot_plugin_user import User
 from sqlalchemy import select
 
 from ..utils.duration import DEFAULT_COMPARE_DELTA
-from ..utils.exception import BindNotFoundError
 from ..utils.typedefs import AllCommandType, BaseCommandType, GameType, TETRIOCommandType
 from .models import Bind, TriggerHistoricalDataV2
 
@@ -156,7 +154,7 @@ async def trigger(
     trigger_time = datetime.now(UTC)
     try:
         yield
-    except (FinishedException, BindNotFoundError):
+    finally:
         async with get_session() as session:
             session.add(
                 TriggerHistoricalDataV2(
@@ -169,4 +167,3 @@ async def trigger(
                 )
             )
             await session.commit()
-        raise
