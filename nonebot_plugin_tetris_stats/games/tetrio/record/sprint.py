@@ -4,7 +4,6 @@ from datetime import timedelta
 from hashlib import md5
 
 from nonebot.adapters import Event
-from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import At, Option
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -15,7 +14,7 @@ from yarl import URL
 
 from ....db import query_bind_info, trigger
 from ....i18n import Lang
-from ....utils.exception import RecordNotFoundError, RequestError
+from ....utils.exception import BindNotFoundError, RecordNotFoundError, RequestError
 from ....utils.host import get_self_netloc
 from ....utils.lang import get_lang
 from ....utils.metrics import get_metrics
@@ -29,7 +28,6 @@ from ..alias import PlayerDep
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
-from ..reactions import mark_query_failed
 from . import command
 
 command.add(Option('--40l', dest='sprint', help_text=Lang.command.tetrio.record.options.sprint.help.cast()))
@@ -42,9 +40,8 @@ alc.shortcut(
 
 
 @assign('TETRIO.record.sprint')
-async def _(  # noqa: PLR0913, PLR0917
+async def _(
     event: Event,
-    matcher: Matcher,
     who: At | Me,
     event_session: Uninfo,
     record_type: RecordType | None = None,
@@ -65,8 +62,7 @@ async def _(  # noqa: PLR0913, PLR0917
                 game_platform=GAME_TYPE,
             )
         if bind is None:
-            mark_query_failed(matcher.state)
-            await matcher.finish(Lang.bind.not_found())
+            raise BindNotFoundError(Lang.bind.not_found)
         player = Player(user_id=bind.game_account, trust=True)
         await (
             (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage())

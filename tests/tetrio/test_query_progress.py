@@ -48,7 +48,7 @@ class GroupQuery:
 
 @asynccontextmanager
 async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQuery]':
-    from nonebot_plugin_tetris_stats.games.tetrio import query, reactions  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.record import blitz, sprint  # noqa: PLC0415
 
     result = GroupQuery()
@@ -80,7 +80,6 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
     monkeypatch.setattr(query, 'make_query_image_v2', render)
     monkeypatch.setattr(sprint, 'make_sprint_image', render)
     monkeypatch.setattr(blitz, 'make_blitz_image', render)
-    monkeypatch.setattr(reactions, '_DELAY', 60.0)
     previous = lang.current
     lang.select('zh-CN')
     try:
@@ -183,33 +182,36 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(monkeypatch:
 
 
 async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio import query, reactions  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
 
     busy = Event()
     release = Event()
+    busy_finished = Event()
     error = '查询失败'
     async with group_query(monkeypatch) as result:
 
         async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
             if face == '373' and add:
                 busy.set()
-                await release.wait()
-                message = 'bridge unavailable'
-                raise RuntimeError(message)
+                try:
+                    await release.wait()
+                    message = 'bridge unavailable'
+                    raise RuntimeError(message)
+                finally:
+                    busy_finished.set()
 
         async def render(_player: 'Player') -> bytes:
             await busy.wait()
             raise NeedCatchError(error)
 
         result.on_reaction = reaction
-        monkeypatch.setattr(reactions, '_DELAY', 0.0)
-        monkeypatch.setattr(reactions, '_REACTION_TIMEOUT', 30.0)
         monkeypatch.setattr(query, 'make_query_image_v2', render)
         try:
-            await wait_for(result.run('iostats plainplayer --template v2'), 1)
+            await result.run('iostats plainplayer --template v2')
             assert result.replies == [Message(error)]
             assert result.reactions[-1] == (result.message_id, '373', True)
+            assert not busy_finished.is_set()
         finally:
             release.set()
 

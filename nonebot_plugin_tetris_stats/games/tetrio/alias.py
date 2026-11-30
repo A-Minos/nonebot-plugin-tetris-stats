@@ -13,12 +13,12 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
-from ...utils.exception import MessageFormatError, NeedCatchError
+from ...utils.exception import NeedCatchError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import ALIAS_MATCHED_KEY, mark_query_failed
+from .reactions import ALIAS_MATCHED_KEY
 
 if TYPE_CHECKING:
     from asyncio import Future
@@ -35,11 +35,7 @@ async def _resolve_player(who: str, state: T_State) -> Player:
             who = entry.uid
     else:
         who = who.removeprefix('~')
-    try:
-        return get_player(who)
-    except MessageFormatError as error:
-        mark_query_failed(state)
-        await UniMessage(error.render()).finish()
+    return get_player(who)
 
 
 PlayerDep: TypeAlias = Annotated[Player, Depends(_resolve_player)]

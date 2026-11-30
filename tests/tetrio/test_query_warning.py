@@ -3,13 +3,11 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
-from unittest.mock import AsyncMock
 
 import pytest
 from nonebot.exception import FinishedException
 
 if TYPE_CHECKING:
-    from nonebot.matcher import Matcher
     from nonebot_plugin_uninfo.model import Session as UninfoSession
 
 
@@ -69,7 +67,6 @@ async def test_bound_query_warns_only_for_unverified_account(
     with pytest.raises(FinishedException):
         await bound_query_handler(
             user=user,
-            matcher=cast('Matcher', SimpleNamespace(finish=AsyncMock())),
             who='我',
             event_session=cast('UninfoSession', SimpleNamespace(scope='qq')),
             template='v2',

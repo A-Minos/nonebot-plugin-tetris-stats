@@ -27,12 +27,7 @@ _ALIAS_MATCH_FACE = '269'
 _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
 _COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
-_FAILED_KEY = 'tetris_stats.tetrio.query_failed'
 ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
-
-
-def mark_query_failed(state: T_State) -> None:
-    state[_FAILED_KEY] = True
 
 
 async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
@@ -117,7 +112,7 @@ async def _(state: T_State, exception: Exception | None) -> None:
     allowed_at: Future[float] = state[COMMAND_ALLOWED_AT]
     if not allowed_at.done():
         completed.set_result(None)
-    elif exception is not None or state.get(_FAILED_KEY):
+    elif exception is not None:
         completed.set_result(_FAILURE_FACE)
     else:
         completed.set_result(_SUCCESS_FACE)
