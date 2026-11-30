@@ -12,7 +12,7 @@ from nonebot_plugin_alconna import ALCONNA_RESULT
 from nonebot_plugin_alconna.uniseg import get_target, message_reaction
 
 from .. import alc
-from .target import query_target_status
+from .target import alias_matched
 
 if TYPE_CHECKING:
     from asyncio import Future
@@ -29,6 +29,11 @@ _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
 _RECEIVED_KEY = 'tetris_stats.tetrio.query_received'
 _STATE_KEY = 'tetris_stats.tetrio.query_reactions'
+_FAILED_KEY = 'tetris_stats.tetrio.query_failed'
+
+
+def mark_query_failed(state: T_State) -> None:
+    state[_FAILED_KEY] = True
 
 
 async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
@@ -105,10 +110,9 @@ async def _(state: T_State, exception: Exception | None) -> None:
     completed: Future[tuple[str, ...]] | None = state.get(_STATE_KEY)
     if completed is None:
         return
-    target_status = query_target_status(state)
     faces: tuple[str, ...]
-    if exception is not None or target_status == 'unbound':
+    if exception is not None or state.get(_FAILED_KEY):
         faces = (_FAILURE_FACE,)
     else:
-        faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if target_status == 'alias' else (_SUCCESS_FACE,)
+        faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if alias_matched(state) else (_SUCCESS_FACE,)
     completed.set_result(faces)

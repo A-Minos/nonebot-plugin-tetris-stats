@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import get_args
 
 from arclet.alconna import Arg
 from nonebot.matcher import Matcher
@@ -8,9 +9,10 @@ from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
 from nonebot_plugin_user import User as NBUser
+from nonebot_plugin_user import get_user
 from sqlalchemy import select
 
-from ....db import resolve_compare_delta, trigger
+from ....db import query_bind_info, resolve_compare_delta, trigger
 from ....i18n import Lang
 from ....utils.duration import parse_duration
 from ....utils.exception import FallbackError
@@ -20,8 +22,8 @@ from .. import command
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
-from ..reactions import query_reactions
-from ..target import resolve_query_target
+from ..reactions import mark_query_failed, query_reactions
+from ..target import resolve_player
 from ..typedefs import Template
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
@@ -93,14 +95,25 @@ async def _(  # noqa: PLR0913, PLR0917
         command_args.append(f'--template {template}')
     if compare is not None:
         command_args.append(f'--compare {compare}')
+    warning: UniMessage = UniMessage()
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
         command_type='query',
         command_args=command_args,
     ):
-        player, warning = await resolve_query_target(who, event_session, matcher)
         async with get_session() as session:
+            if isinstance(who, At) or who in get_args(Me):
+                target = await get_user(event_session.scope, who.target) if isinstance(who, At) else user
+                bind = await query_bind_info(session=session, user=target, game_platform=GAME_TYPE)
+                if bind is None:
+                    mark_query_failed(matcher.state)
+                    await matcher.finish(Lang.bind.not_found())
+                player = Player(user_id=bind.game_account, trust=True)
+                if not bind.verify:
+                    warning = UniMessage.i18n(Lang.interaction.warning.unverified)
+            else:
+                player = await resolve_player(who, matcher)
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
