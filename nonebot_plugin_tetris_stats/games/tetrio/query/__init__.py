@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from arclet.alconna import Arg
-from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import Args, At, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import Image, UniMessage
 from nonebot_plugin_orm import get_session
@@ -106,7 +105,7 @@ async def _(
                 game_platform=GAME_TYPE,
             )
             if bind is None:
-                await Matcher.send(Lang.bind.not_found())
+                await UniMessage.i18n(Lang.bind.not_found).send()
                 raise CommandFailedError
             player = Player(user_id=bind.game_account, trust=True)
             if not bind.verify:

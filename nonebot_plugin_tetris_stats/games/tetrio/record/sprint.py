@@ -4,7 +4,6 @@ from datetime import timedelta
 from hashlib import md5
 
 from nonebot.adapters import Event
-from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import At, Option
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -63,7 +62,7 @@ async def _(
                 game_platform=GAME_TYPE,
             )
         if bind is None:
-            await Matcher.send(Lang.bind.not_found())
+            await UniMessage.i18n(Lang.bind.not_found).send()
             raise CommandFailedError
         player = Player(user_id=bind.game_account, trust=True)
         await (
