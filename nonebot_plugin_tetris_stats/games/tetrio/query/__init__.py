@@ -1,5 +1,4 @@
 from datetime import timedelta
-from typing import get_args
 
 from arclet.alconna import Arg
 from nonebot.matcher import Matcher
@@ -19,11 +18,11 @@ from ....utils.exception import FallbackError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
+from ..alias import PlayerDep
 from ..api import Player
 from ..constant import GAME_TYPE
 from ..models import TETRIOUserConfig
 from ..reactions import mark_query_failed, query_reactions
-from ..target import resolve_player
 from ..typedefs import Template
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
@@ -85,7 +84,7 @@ async def make_query_result(player: Player, template: Template, compare_delta: t
 async def _(  # noqa: PLR0913, PLR0917
     user: NBUser,
     matcher: Matcher,
-    who: At | str,
+    who: At | Me,
     event_session: Uninfo,
     template: Template | None = None,
     compare: timedelta | None = None,
@@ -103,17 +102,14 @@ async def _(  # noqa: PLR0913, PLR0917
         command_args=command_args,
     ):
         async with get_session() as session:
-            if isinstance(who, At) or who in get_args(Me):
-                target = await get_user(event_session.scope, who.target) if isinstance(who, At) else user
-                bind = await query_bind_info(session=session, user=target, game_platform=GAME_TYPE)
-                if bind is None:
-                    mark_query_failed(matcher.state)
-                    await matcher.finish(Lang.bind.not_found())
-                player = Player(user_id=bind.game_account, trust=True)
-                if not bind.verify:
-                    warning = UniMessage.i18n(Lang.interaction.warning.unverified)
-            else:
-                player = await resolve_player(who, matcher)
+            target = await get_user(event_session.scope, who.target) if isinstance(who, At) else user
+            bind = await query_bind_info(session=session, user=target, game_platform=GAME_TYPE)
+            if bind is None:
+                mark_query_failed(matcher.state)
+                await matcher.finish(Lang.bind.not_found())
+            player = Player(user_id=bind.game_account, trust=True)
+            if not bind.verify:
+                warning = UniMessage.i18n(Lang.interaction.warning.unverified)
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
@@ -123,3 +119,31 @@ async def _(  # noqa: PLR0913, PLR0917
         if warning and not result.has(Image):
             warning += '\n'
         await (warning + result).finish()
+
+
+@assign('TETRIO.query', parameterless=query_reactions)
+async def _(
+    user: NBUser,
+    player: PlayerDep,
+    event_session: Uninfo,
+    template: Template | None = None,
+    compare: timedelta | None = None,
+):
+    command_args: list[str] = []
+    if template is not None:
+        command_args.append(f'--template {template}')
+    if compare is not None:
+        command_args.append(f'--compare {compare}')
+    async with trigger(
+        session_persist_id=await get_session_persist_id(event_session),
+        game_platform=GAME_TYPE,
+        command_type='query',
+        command_args=command_args,
+    ):
+        async with get_session() as session:
+            if template is None:
+                template = await session.scalar(
+                    select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
+                )
+            compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
+        await (await make_query_result(player, template or 'v1', compare_delta)).finish()

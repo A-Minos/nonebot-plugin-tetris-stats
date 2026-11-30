@@ -1,5 +1,8 @@
+from typing import Annotated, TypeAlias
+
 from arclet.alconna import Arg
-from nonebot.matcher import Matcher
+from nonebot.params import Depends
+from nonebot.typing import T_State
 from nonebot_plugin_alconna import Args, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -10,13 +13,32 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
-from ...utils.exception import NeedCatchError
+from ...utils.exception import MessageFormatError, NeedCatchError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import query_reactions
-from .target import resolve_player
+from .reactions import mark_alias_matched, mark_query_failed, query_reactions
+
+
+async def _resolve_player(who: str, state: T_State) -> Player:
+    if not who.startswith('~'):
+        async with get_session() as session:
+            entry = await session.get(TETRIOPlayerAlias, who)
+        if entry is not None:
+            mark_alias_matched(state)
+            who = entry.uid
+    else:
+        who = who.removeprefix('~')
+    try:
+        return get_player(who)
+    except MessageFormatError as error:
+        mark_query_failed(state)
+        await UniMessage(error.render()).finish()
+
+
+PlayerDep: TypeAlias = Annotated[Player, Depends(_resolve_player)]
+
 
 command.add(
     Subcommand(
@@ -82,8 +104,7 @@ async def _(alias: str, event_session: Uninfo):
 
 
 @assign('TETRIO.alias.list', parameterless=query_reactions)
-async def _(who: str, matcher: Matcher, event_session: Uninfo):
-    player = await resolve_player(who, matcher)
+async def _(player: PlayerDep, event_session: Uninfo):
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,

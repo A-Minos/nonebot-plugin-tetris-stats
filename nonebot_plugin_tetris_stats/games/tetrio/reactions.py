@@ -12,7 +12,6 @@ from nonebot_plugin_alconna import ALCONNA_RESULT
 from nonebot_plugin_alconna.uniseg import get_target, message_reaction
 
 from .. import alc
-from .target import alias_matched
 
 if TYPE_CHECKING:
     from asyncio import Future
@@ -30,6 +29,11 @@ _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', '
 _RECEIVED_KEY = 'tetris_stats.tetrio.query_received'
 _STATE_KEY = 'tetris_stats.tetrio.query_reactions'
 _FAILED_KEY = 'tetris_stats.tetrio.query_failed'
+_ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
+
+
+def mark_alias_matched(state: T_State) -> None:
+    state[_ALIAS_MATCHED_KEY] = True
 
 
 def mark_query_failed(state: T_State) -> None:
@@ -114,5 +118,5 @@ async def _(state: T_State, exception: Exception | None) -> None:
     if exception is not None or state.get(_FAILED_KEY):
         faces = (_FAILURE_FACE,)
     else:
-        faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if alias_matched(state) else (_SUCCESS_FACE,)
+        faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if state.get(_ALIAS_MATCHED_KEY) else (_SUCCESS_FACE,)
     completed.set_result(faces)

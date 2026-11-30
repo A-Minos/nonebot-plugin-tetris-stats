@@ -192,6 +192,9 @@ async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypat
         ('iostats 我', '未找到绑定信息', 1),
         ('iorecord40l 我', '未找到绑定信息', 1),
         ('iorecordblitz 我', '未找到绑定信息', 1),
+        ('iostats ~未登记', '用户名/ID不合法', 0),
+        ('iorecord40l ~未登记', '用户名/ID不合法', 0),
+        ('iorecordblitz ~未登记', '用户名/ID不合法', 0),
         ('ioalias list ~未登记', '用户名/ID不合法', 0),
     ],
 )

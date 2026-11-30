@@ -25,11 +25,11 @@ from ....utils.render.schemas.v2.tetrio.record.base import Finesse, Max, Mini, R
 from ....utils.render.schemas.v2.tetrio.record.sprint import Record
 from ....utils.typedefs import Me
 from .. import alc, assign
+from ..alias import PlayerDep
 from ..api.player import Player, RecordModeType, RecordType
 from ..constant import GAME_TYPE
 from ..mask import display_name, get_mask
 from ..reactions import mark_query_failed, query_reactions
-from ..target import resolve_player
 from . import command
 
 command.add(Option('--40l', dest='sprint', help_text=Lang.command.tetrio.record.options.sprint.help.cast()))
@@ -76,13 +76,11 @@ async def _(  # noqa: PLR0913, PLR0917
 
 @assign('TETRIO.record.sprint', parameterless=query_reactions)
 async def _(
-    matcher: Matcher,
-    who: str,
+    player: PlayerDep,
     event_session: Uninfo,
     record_type: RecordType | None = None,
     index: int | None = None,
 ):
-    player = await resolve_player(who, matcher)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
