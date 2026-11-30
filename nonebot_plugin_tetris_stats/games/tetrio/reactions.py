@@ -28,11 +28,7 @@ _QQ_ADAPTERS = frozenset({'Milky', 'OneBot V11'})
 _QUERY_PATHS = ('TETRIO.query', 'TETRIO.record.sprint', 'TETRIO.record.blitz', 'TETRIO.alias.list')
 _COMPLETED_KEY = 'tetris_stats.tetrio.query_completed'
 _FAILED_KEY = 'tetris_stats.tetrio.query_failed'
-_ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
-
-
-def mark_alias_matched(state: T_State) -> None:
-    state[_ALIAS_MATCHED_KEY] = True
+ALIAS_MATCHED_KEY = 'tetris_stats.tetrio.alias_matched'
 
 
 def mark_query_failed(state: T_State) -> None:
@@ -48,16 +44,25 @@ async def _add_reaction(bot: Bot, event: Event, face: str) -> None:
 
 
 async def _run_reactions(
-    bot: Bot, event: Event, allowed_at: 'Future[float]', completed: 'Future[tuple[str, ...]]'
+    bot: Bot, event: Event, allowed_at: 'Future[float]', alias_matched: 'Future[None]', completed: 'Future[str | None]'
 ) -> None:
     await _add_reaction(bot, event, _RECEIVED_FACE)
     await wait((allowed_at, completed), return_when=FIRST_COMPLETED)
-    if not completed.done():
-        remaining = allowed_at.result() + _DELAY - get_running_loop().time()
-        await wait((completed,), timeout=max(0, remaining))
-        if not completed.done():
-            await _add_reaction(bot, event, _WAITING_FACE)
-    for face in await completed:
+    if allowed_at.done():
+        loop = get_running_loop()
+        deadline: float | None = allowed_at.result() + _DELAY
+        pending: set[Future[None] | Future[str | None]] = {alias_matched, completed}
+        while True:
+            remaining = None if deadline is None else max(0, deadline - loop.time())
+            done, pending = await wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+            if alias_matched in done:
+                await _add_reaction(bot, event, _ALIAS_MATCH_FACE)
+            if completed.done():
+                break
+            if not done:
+                deadline = None
+                await _add_reaction(bot, event, _WAITING_FACE)
+    if face := await completed:
         await _add_reaction(bot, event, face)
 
 
@@ -76,9 +81,9 @@ async def _complete_cancelled_query(state: T_State) -> 'AsyncIterator[None]':
     try:
         yield
     finally:
-        completed: Future[tuple[str, ...]] | None = state.get(_COMPLETED_KEY)
+        completed: Future[str | None] | None = state.get(_COMPLETED_KEY)
         if completed is not None and not completed.done():
-            completed.set_result(())
+            completed.set_result(None)
 
 
 @run_preprocessor
@@ -96,23 +101,23 @@ async def _(
     if matches.matched and any(matches.query(path) is not None for path in _QUERY_PATHS) and _can_react(bot, event):
         loop = get_running_loop()
         allowed_at: Future[float] = loop.create_future()
-        completed: Future[tuple[str, ...]] = loop.create_future()
+        alias_matched: Future[None] = loop.create_future()
+        completed: Future[str | None] = loop.create_future()
         state[COMMAND_ALLOWED_AT] = allowed_at
+        state[ALIAS_MATCHED_KEY] = alias_matched
         state[_COMPLETED_KEY] = completed
-        get_driver().task_group.start_soon(_run_reactions, bot, event, allowed_at, completed)
+        get_driver().task_group.start_soon(_run_reactions, bot, event, allowed_at, alias_matched, completed)
 
 
 @run_postprocessor
 async def _(state: T_State, exception: Exception | None) -> None:
-    completed: Future[tuple[str, ...]] | None = state.get(_COMPLETED_KEY)
+    completed: Future[str | None] | None = state.get(_COMPLETED_KEY)
     if completed is None:
         return
     allowed_at: Future[float] = state[COMMAND_ALLOWED_AT]
-    faces: tuple[str, ...]
     if not allowed_at.done():
-        faces = ()
+        completed.set_result(None)
     elif exception is not None or state.get(_FAILED_KEY):
-        faces = (_FAILURE_FACE,)
+        completed.set_result(_FAILURE_FACE)
     else:
-        faces = (_SUCCESS_FACE, _ALIAS_MATCH_FACE) if state.get(_ALIAS_MATCHED_KEY) else (_SUCCESS_FACE,)
-    completed.set_result(faces)
+        completed.set_result(_SUCCESS_FACE)

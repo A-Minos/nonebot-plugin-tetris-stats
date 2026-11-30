@@ -1,4 +1,4 @@
-from typing import Annotated, TypeAlias
+from typing import TYPE_CHECKING, Annotated, TypeAlias
 
 from arclet.alconna import Arg
 from nonebot.params import Depends
@@ -18,7 +18,10 @@ from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
-from .reactions import mark_alias_matched, mark_query_failed
+from .reactions import ALIAS_MATCHED_KEY, mark_query_failed
+
+if TYPE_CHECKING:
+    from asyncio import Future
 
 
 async def _resolve_player(who: str, state: T_State) -> Player:
@@ -26,7 +29,9 @@ async def _resolve_player(who: str, state: T_State) -> Player:
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
         if entry is not None:
-            mark_alias_matched(state)
+            alias_matched: Future[None] | None = state.get(ALIAS_MATCHED_KEY)
+            if alias_matched is not None:
+                alias_matched.set_result(None)
             who = entry.uid
     else:
         who = who.removeprefix('~')

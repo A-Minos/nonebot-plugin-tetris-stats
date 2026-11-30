@@ -142,10 +142,44 @@ async def test_query_reacts_to_the_original_message_after_sending_one_reply(
     expected_reply = Message(account if command == 'ioalias list' else MessageSegment.image(account.encode()))
     assert sent_before_success == result.replies == [expected_reply]
 
-    expected = [('307', True), ('478', True)]
-    if alias_match:
-        expected.append(('269', True))
+    expected = [('307', True), ('269', True), ('478', True)] if alias_match else [('307', True), ('478', True)]
     assert result.reactions == [(result.message_id, face, add) for face, add in expected]
+
+
+async def test_alias_reacts_while_query_is_running_even_if_it_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_orm import get_session  # noqa: PLC0415
+
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
+
+    async with get_session() as session:
+        await session.merge(TETRIOPlayerAlias(alias='failingqueryalias', uid=_ALIAS_UID))
+        await session.commit()
+
+    alias_reacted = Event()
+    error = '查询失败'
+
+    async def render(_player: 'Player') -> bytes:
+        await alias_reacted.wait()
+        raise NeedCatchError(error)
+
+    async with group_query(monkeypatch) as result:
+
+        async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
+            if face == '269' and add:
+                alias_reacted.set()
+
+        result.on_reaction = reaction
+        monkeypatch.setattr(query, 'make_query_image_v2', render)
+        await wait_for(result.run('iostats failingqueryalias --template v2'), 2)
+
+    assert result.replies == [Message(error)]
+    assert result.reactions == [
+        (result.message_id, '307', True),
+        (result.message_id, '269', True),
+        (result.message_id, '479', True),
+    ]
 
 
 async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
