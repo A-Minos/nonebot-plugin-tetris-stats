@@ -67,7 +67,7 @@ alc.shortcut(
 add_block_handlers(assign('TETRIO.query'))
 
 
-async def make_query_result(player: Player, template: Template, compare_delta: timedelta) -> UniMessage:
+async def make_query_result(player: Player, template: Template, compare_delta: timedelta) -> UniMessage[Image]:
     if template == 'v1':
         try:
             return UniMessage.image(raw=await make_query_image_v1(player, compare_delta))
@@ -91,7 +91,6 @@ async def _(
         command_args.append(f'--template {template}')
     if compare is not None:
         command_args.append(f'--compare {compare}')
-    warning: UniMessage = UniMessage()
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -108,17 +107,15 @@ async def _(
                 await UniMessage.i18n(Lang.bind.not_found).send()
                 raise CommandFailedError
             player = Player(user_id=bind.game_account, trust=True)
-            if not bind.verify:
-                warning = UniMessage.i18n(Lang.interaction.warning.unverified)
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
         result = await make_query_result(player, template or 'v1', compare_delta)
-        if warning and not result.has(Image):
-            warning += '\n'
-        await (warning + result).finish()
+        await (
+            (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()) + result
+        ).finish()
 
 
 @assign('TETRIO.query')
