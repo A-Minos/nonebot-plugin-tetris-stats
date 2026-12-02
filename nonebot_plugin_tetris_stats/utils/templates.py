@@ -8,6 +8,7 @@ from zipfile import ZipFile
 from aiofiles import open as aopen
 from httpx import AsyncClient
 from nonebot import get_driver
+from nonebot.adapters import Bot, Event
 from nonebot.log import logger
 from nonebot.permission import SUPERUSER
 from nonebot.typing import T_State
@@ -16,7 +17,7 @@ from rich.progress import Progress
 
 from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
-from ..reactions import allow_command_reactions
+from ..reactions import mark_command_failed
 from .exception import NeedCatchError
 
 driver = get_driver()
@@ -24,7 +25,7 @@ driver = get_driver()
 TEMPLATES_DIR = config.tetris.dev.template_path or DATA_PATH / 'templates'
 
 
-alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})), permission=SUPERUSER)
+alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})))
 
 
 async def download_templates(tag: str) -> Path:
@@ -119,8 +120,10 @@ async def check_tag(tag: str) -> bool:
 
 
 @alc.handle()
-async def _(state: T_State, revision: str | None = None):
-    allow_command_reactions(state)
+async def _(bot: Bot, event: Event, state: T_State, revision: str | None = None):
+    if not await SUPERUSER(bot, event):
+        mark_command_failed(state)
+        await alc.finish()
     if revision is not None and not await check_tag(revision):
         raise NeedCatchError(Lang.template_ui.invalid_tag, revision=revision)
     logger.info('开始更新模板')

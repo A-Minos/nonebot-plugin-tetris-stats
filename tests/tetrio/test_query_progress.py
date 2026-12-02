@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from itertools import count
 from typing import TYPE_CHECKING, cast
+from unittest.mock import AsyncMock
 
 import pytest
 from anyio import create_task_group, fail_after
@@ -308,7 +309,7 @@ async def test_failed_send_leaves_failure_reaction(monkeypatch: pytest.MonkeyPat
         ('ioalias list plainplayer', 'alias.list'),
     ],
 )
-async def test_denied_group_query_only_acknowledges_receipt(
+async def test_denied_group_query_reacts_with_failure(
     monkeypatch: pytest.MonkeyPatch, command: str, permission: str
 ) -> None:
     from arclet.cithun import Permission  # type: ignore[import-untyped]  # noqa: PLC0415
@@ -323,7 +324,28 @@ async def test_denied_group_query_only_acknowledges_receipt(
     async with group_query(monkeypatch) as result:
         await result.run(command, user_id=user_id)
     assert result.replies == [Message('你没有执行此命令的权限')]
-    assert result.reactions == [(result.message_id, '307', True)]
+    assert result.reactions == [(result.message_id, '307', True), (result.message_id, '479', True)]
+
+
+async def test_command_reacts_as_busy_while_permission_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_permission import system  # noqa: PLC0415
+
+    busy = Event()
+
+    async def deny_after_busy(*_: object, **__: object) -> bool:
+        await busy.wait()
+        return False
+
+    async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
+        if face == '373' and add:
+            busy.set()
+
+    monkeypatch.setattr(system, 'has_permission', deny_after_busy)
+    async with group_query(monkeypatch) as result:
+        result.on_reaction = reaction
+        await result.run('iostats plainplayer --template v2')
+    assert result.replies == [Message('你没有执行此命令的权限')]
+    assert result.reactions == [(result.message_id, face, True) for face in ('307', '373', '479')]
 
 
 @pytest.mark.parametrize(
@@ -356,6 +378,22 @@ async def test_update_templates_reacts(
         await result.run('更新模板')
     assert result.replies == [Message(reply)]
     assert result.reactions == [(result.message_id, '307', True), (result.message_id, face, True)]
+
+
+async def test_denied_template_update_reacts_without_running_update(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_tetris_stats.utils import templates  # noqa: PLC0415
+
+    check_tag = AsyncMock()
+    update = AsyncMock()
+    monkeypatch.setattr(templates, 'check_tag', check_tag)
+    monkeypatch.setattr(templates, 'init_templates', update)
+    monkeypatch.setattr(get_driver().config, 'superusers', set())
+    async with group_query(monkeypatch) as result:
+        await result.run('更新模板 --revision v1')
+    check_tag.assert_not_awaited()
+    update.assert_not_awaited()
+    assert result.replies == []
+    assert result.reactions == [(result.message_id, '307', True), (result.message_id, '479', True)]
 
 
 async def test_unrelated_matcher_does_not_react(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -3,14 +3,13 @@ from collections.abc import Callable
 from nonebot.adapters import Bot
 from nonebot.matcher import Matcher
 from nonebot.message import run_postprocessor
-from nonebot.typing import T_Handler, T_State
+from nonebot.typing import T_Handler
 from nonebot.utils import flatten_exception_group
 from nonebot_plugin_alconna import AlcMatches, Alconna, At, CommandMeta, on_alconna
 
 from .. import ns
 from ..i18n import Lang
 from ..permission import command_permission
-from ..reactions import allow_command_reactions
 from ..utils.exception import NeedCatchError
 from ..utils.help import HelpImageExtension, StructuredHelpFormatter
 
@@ -52,9 +51,8 @@ from . import tetrio, top, tos  # noqa: F401, E402
 
 
 @alc.handle()
-async def _(matcher: Matcher, matches: AlcMatches, state: T_State):
+async def _(matcher: Matcher, matches: AlcMatches):
     if (matches.head_matched and matches.options != {}) or matches.main_args == {}:
-        allow_command_reactions(state)
         await matcher.finish(
             (f'{matches.error_info!r}\n' if matches.error_info is not None else '')
             + Lang.help.usage(command=matches.header_result)

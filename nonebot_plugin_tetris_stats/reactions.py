@@ -1,5 +1,4 @@
-from asyncio import FIRST_COMPLETED, get_running_loop, shield, wait
-from dataclasses import dataclass
+from asyncio import get_running_loop, shield, wait
 from typing import TYPE_CHECKING
 
 from nonebot import get_driver, logger
@@ -14,33 +13,24 @@ if TYPE_CHECKING:
     from asyncio import Future
     from collections.abc import AsyncIterator
 
-_STATE_KEY = 'tetris_stats.command_reactions'
+_COMPLETED_KEY = 'tetris_stats.command_completed'
 
 
-@dataclass
-class _CommandReactions:
-    allowed_at: 'Future[float]'
-    completed: 'Future[bool | None]'
-
-
-def allow_command_reactions(state: T_State) -> None:
-    reactions: _CommandReactions | None = state.get(_STATE_KEY)
-    if reactions is not None and not reactions.allowed_at.done():
-        reactions.allowed_at.set_result(get_running_loop().time())
+def mark_command_failed(state: T_State) -> None:
+    completed: Future[bool | None] | None = state.get(_COMPLETED_KEY)
+    if completed is not None:
+        completed.set_result(False)
 
 
 @logger.catch
-async def _run_reactions(bot: Bot, event: Event, reactions: _CommandReactions) -> None:
+async def _run_reactions(bot: Bot, event: Event, busy_at: float, completed: 'Future[bool | None]') -> None:
     try:
         await message_reaction('307', event=event, bot=bot)
-        await wait((reactions.allowed_at, reactions.completed), return_when=FIRST_COMPLETED)
-        if not reactions.completed.done():
-            remaining = reactions.allowed_at.result() + 1.5 - get_running_loop().time()
-            await wait((reactions.completed,), timeout=max(0, remaining))
-            if not reactions.completed.done():
-                await message_reaction('373', event=event, bot=bot)
+        await wait((completed,), timeout=max(0, busy_at - get_running_loop().time()))
+        if not completed.done():
+            await message_reaction('373', event=event, bot=bot)
     finally:
-        succeeded = await shield(reactions.completed)
+        succeeded = await shield(completed)
         if succeeded is not None:
             await message_reaction('478' if succeeded else '479', event=event, bot=bot)
 
@@ -49,9 +39,9 @@ async def _complete_cancelled_command(state: T_State) -> 'AsyncIterator[None]':
     try:
         yield
     finally:
-        reactions: _CommandReactions | None = state.get(_STATE_KEY)
-        if reactions is not None and not reactions.completed.done():
-            reactions.completed.set_result(None)
+        completed: Future[bool | None] | None = state.get(_COMPLETED_KEY)
+        if completed is not None and not completed.done():
+            completed.set_result(None)
 
 
 @run_preprocessor
@@ -67,13 +57,13 @@ async def _(
     if plugin is None or plugin.module_name != __package__:
         return
     loop = get_running_loop()
-    reactions = _CommandReactions(allowed_at=loop.create_future(), completed=loop.create_future())
-    state[_STATE_KEY] = reactions
-    get_driver().task_group.start_soon(_run_reactions, bot, event, reactions)
+    completed: Future[bool | None] = loop.create_future()
+    state[_COMPLETED_KEY] = completed
+    get_driver().task_group.start_soon(_run_reactions, bot, event, loop.time() + 1.5, completed)
 
 
 @run_postprocessor
 async def _(state: T_State, exception: Exception | None) -> None:
-    reactions: _CommandReactions | None = state.get(_STATE_KEY)
-    if reactions is not None:
-        reactions.completed.set_result(exception is None if reactions.allowed_at.done() else None)
+    completed: Future[bool | None] | None = state.get(_COMPLETED_KEY)
+    if completed is not None and not completed.done():
+        completed.set_result(exception is None)
