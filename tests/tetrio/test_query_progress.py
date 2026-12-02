@@ -326,8 +326,48 @@ async def test_denied_group_query_only_acknowledges_receipt(
     assert result.reactions == [(result.message_id, '307', True)]
 
 
-async def test_other_group_commands_do_not_react(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ('command', 'reply', 'face'),
+    [
+        ('ioalias add bad~alias plainplayer', '别名不能包含 ~。', '479'),
+        ('top配置 --default-compare 7d', '配置成功', '478'),
+        ('茶服配置 --default-compare 7d', '配置成功', '478'),
+    ],
+)
+async def test_non_query_commands_react(monkeypatch: pytest.MonkeyPatch, command: str, reply: str, face: str) -> None:
     async with group_query(monkeypatch) as result:
-        await result.run('ioalias add bad~alias plainplayer')
-    assert result.replies == [Message('别名不能包含 ~。')]
+        await result.run(command)
+    assert result.replies == [Message(reply)]
+    assert result.reactions == [(result.message_id, '307', True), (result.message_id, face, True)]
+
+
+@pytest.mark.parametrize(('updated', 'reply', 'face'), [(True, '模板更新成功', '478'), (False, '模板更新失败', '479')])
+async def test_update_templates_reacts(
+    monkeypatch: pytest.MonkeyPatch, reply: str, face: str, *, updated: bool
+) -> None:
+    from nonebot_plugin_tetris_stats.utils import templates  # noqa: PLC0415
+
+    async def update(_: str) -> bool:
+        return updated
+
+    monkeypatch.setattr(templates, 'init_templates', update)
+    monkeypatch.setattr(get_driver().config, 'superusers', {'31001'})
+    async with group_query(monkeypatch) as result:
+        await result.run('更新模板')
+    assert result.replies == [Message(reply)]
+    assert result.reactions == [(result.message_id, '307', True), (result.message_id, face, True)]
+
+
+async def test_unrelated_matcher_does_not_react(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot import on_fullmatch  # noqa: PLC0415
+
+    matcher = on_fullmatch('其他命令', temp=True)
+
+    @matcher.handle()
+    async def _() -> None:
+        await matcher.finish('其他命令的回复')
+
+    async with group_query(monkeypatch) as result:
+        await result.run('其他命令')
+    assert result.replies == [Message('其他命令的回复')]
     assert result.reactions == []

@@ -10,11 +10,14 @@ from httpx import AsyncClient
 from nonebot import get_driver
 from nonebot.log import logger
 from nonebot.permission import SUPERUSER
+from nonebot.typing import T_State
 from nonebot_plugin_alconna import Alconna, Args, Option, on_alconna
 from rich.progress import Progress
 
 from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
+from ..reactions import allow_command_reactions
+from .exception import NeedCatchError
 
 driver = get_driver()
 
@@ -116,13 +119,14 @@ async def check_tag(tag: str) -> bool:
 
 
 @alc.handle()
-async def _(revision: str | None = None):
+async def _(state: T_State, revision: str | None = None):
+    allow_command_reactions(state)
     if revision is not None and not await check_tag(revision):
-        await alc.finish(Lang.template_ui.invalid_tag(revision=revision))
+        raise NeedCatchError(Lang.template_ui.invalid_tag, revision=revision)
     logger.info('开始更新模板')
     if await init_templates(revision or 'latest'):
         await alc.finish(Lang.template_ui.update_success())
-    await alc.finish(Lang.template_ui.update_failed())
+    raise NeedCatchError(Lang.template_ui.update_failed)
 
 
 if config.tetris.dev.enable_template_check:
