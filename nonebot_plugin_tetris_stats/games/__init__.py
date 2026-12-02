@@ -37,8 +37,7 @@ alc = on_alconna(
 
 def assign(path: str, *, default_available: bool = True) -> Callable[[T_Handler], T_Handler]:
     game, command_name = path.split('.', maxsplit=1)
-    permission = command_permission(game, command_name, default_available=default_available)
-    return alc.assign(path, parameterless=permission)
+    return alc.assign(path, parameterless=command_permission(game, command_name, default_available=default_available))
 
 
 def add_block_handlers(handler: Callable[[T_Handler], T_Handler]) -> None:
