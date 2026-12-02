@@ -11,14 +11,12 @@ from nonebot import get_driver
 from nonebot.adapters import Bot, Event
 from nonebot.log import logger
 from nonebot.permission import SUPERUSER
-from nonebot.typing import T_State
 from nonebot_plugin_alconna import Alconna, Args, Option, on_alconna
 from rich.progress import Progress
 
 from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
-from ..reactions import mark_command_failed
-from .exception import NeedCatchError
+from .exception import NeedCatchError, PermissionDeniedError
 
 driver = get_driver()
 
@@ -120,10 +118,9 @@ async def check_tag(tag: str) -> bool:
 
 
 @alc.handle()
-async def _(bot: Bot, event: Event, state: T_State, revision: str | None = None):
+async def _(bot: Bot, event: Event, revision: str | None = None):
     if not await SUPERUSER(bot, event):
-        mark_command_failed(state)
-        await alc.finish()
+        raise PermissionDeniedError
     if revision is not None and not await check_tag(revision):
         raise NeedCatchError(Lang.template_ui.invalid_tag, revision=revision)
     logger.info('开始更新模板')

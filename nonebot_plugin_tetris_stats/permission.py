@@ -4,7 +4,7 @@ from nonebot.params import Depends
 from nonebot_plugin_permission import require_permission  # type: ignore[import-untyped]
 
 from .i18n import Lang
-from .reactions import mark_command_failed
+from .utils.exception import PermissionDeniedError
 
 
 def permission_name(game: str, command: str) -> str:
@@ -16,7 +16,7 @@ def command_permission(game: str, command: str, *, default_available: bool = Tru
 
     async def check_permission(matcher: Matcher, *, allowed: bool = Depends(check)) -> None:
         if not allowed:
-            mark_command_failed(matcher.state)
-            await matcher.finish(Lang.interaction.permission_denied())
+            await matcher.send(Lang.interaction.permission_denied())
+            raise PermissionDeniedError
 
     return (Depends(check_permission),)

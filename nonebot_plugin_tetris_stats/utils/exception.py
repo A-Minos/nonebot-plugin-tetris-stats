@@ -69,6 +69,10 @@ class CommandFailedError(DoNotCatchError):
     """命令执行失败"""
 
 
+class PermissionDeniedError(CommandFailedError):
+    """命令权限被拒绝"""
+
+
 class WhatTheFuckError(DoNotCatchError):
     """用于表示不应该出现的情况 ("""
 

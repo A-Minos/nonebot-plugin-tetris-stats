@@ -16,12 +16,6 @@ if TYPE_CHECKING:
 _COMPLETED_KEY = 'tetris_stats.command_completed'
 
 
-def mark_command_failed(state: T_State) -> None:
-    completed: Future[bool | None] | None = state.get(_COMPLETED_KEY)
-    if completed is not None:
-        completed.set_result(False)
-
-
 @logger.catch
 async def _run_reactions(bot: Bot, event: Event, busy_at: float, completed: 'Future[bool | None]') -> None:
     try:
@@ -65,5 +59,5 @@ async def _(
 @run_postprocessor
 async def _(state: T_State, exception: Exception | None) -> None:
     completed: Future[bool | None] | None = state.get(_COMPLETED_KEY)
-    if completed is not None and not completed.done():
+    if completed is not None:
         completed.set_result(exception is None)
