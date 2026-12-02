@@ -63,7 +63,6 @@ async def _(matcher: Matcher, matches: AlcMatches):
 async def _(matcher: Matcher, exception: Exception | None) -> None:
     if exception is None:
         return
-    errors = flatten_exception_group(exception) if isinstance(exception, ExceptionGroup) else (exception,)
-    for error in errors:
+    for error in flatten_exception_group(exception) if isinstance(exception, ExceptionGroup) else (exception,):
         if isinstance(error, NeedCatchError):
             await matcher.send(error.render())
