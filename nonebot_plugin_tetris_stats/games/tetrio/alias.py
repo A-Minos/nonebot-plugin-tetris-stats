@@ -19,7 +19,7 @@ from .constant import GAME_TYPE
 from .models import TETRIOPlayerAlias
 
 
-async def _resolve_player(who: str) -> Player:
+async def resolve_player(who: str) -> Player:
     if not who.startswith('~'):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
@@ -31,7 +31,7 @@ async def _resolve_player(who: str) -> Player:
     return get_player(who)
 
 
-PlayerDep: TypeAlias = Annotated[Player, Depends(_resolve_player)]
+PlayerDep: TypeAlias = Annotated[Player, Depends(resolve_player)]
 
 
 command.add(
