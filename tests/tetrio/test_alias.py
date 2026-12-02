@@ -264,7 +264,7 @@ async def test_iostats_alias_sends_one_result(
     from nonebot_plugin_alconna import UniMessage  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import RequestError  # noqa: PLC0415
 
     async def render_image(player: 'Player', *_args: object) -> UniMessage:
         return UniMessage.image(raw=(await player.user).ID.encode())
@@ -287,7 +287,7 @@ async def test_iostats_alias_sends_one_result(
     error = '模拟查询失败'
 
     async def fail_render(*_args: object) -> UniMessage:
-        raise NeedCatchError(error)
+        raise RequestError(error)
 
     monkeypatch.setattr(query, 'make_query_result', fail_render)
     assert await command_replies(user_id, f'iostats {alias} --template v2') == [error]

@@ -12,10 +12,11 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
-from ...utils.exception import NeedCatchError
+from ...utils.exception import MessageFormatError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
+from .exception import AliasConflictError, AliasNotFoundError
 from .models import TETRIOPlayerAlias
 
 
@@ -58,7 +59,7 @@ alc.shortcut(
 @assign('TETRIO.alias.add')
 async def _(alias: str, account: Player, event_session: Uninfo):
     if '~' in alias:
-        raise NeedCatchError(Lang.alias.reserved_character)
+        raise MessageFormatError(Lang.alias.reserved_character)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -76,7 +77,7 @@ async def _(alias: str, account: Player, event_session: Uninfo):
                 if selected is None:
                     raise
                 if selected.uid != uid:
-                    raise NeedCatchError(Lang.alias.conflict, alias=alias) from error
+                    raise AliasConflictError(Lang.alias.conflict, alias=alias) from error
         await UniMessage(Lang.alias.saved(alias=alias)).finish()
 
 
@@ -91,7 +92,7 @@ async def _(alias: str, event_session: Uninfo):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, alias)
             if entry is None:
-                raise NeedCatchError(Lang.alias.not_found, alias=alias)
+                raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await session.delete(entry)
             await session.commit()
         await UniMessage(Lang.alias.removed(alias=alias)).finish()

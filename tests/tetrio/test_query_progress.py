@@ -155,7 +155,7 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(
 
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import RequestError  # noqa: PLC0415
 
     async with get_session() as session:
         await session.merge(TETRIOPlayerAlias(alias='failingqueryalias', uid=_ALIAS_UID))
@@ -166,7 +166,7 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(
 
     async def render(_player: 'Player') -> bytes:
         await alias_reacted.wait()
-        raise NeedCatchError(error)
+        raise RequestError(error)
 
     async with group_query(monkeypatch) as result:
 
@@ -215,7 +215,7 @@ async def test_alias_reaction_error_stops_query(monkeypatch: pytest.MonkeyPatch)
 
 async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.utils.exception import NeedCatchError  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import RequestError  # noqa: PLC0415
 
     busy = Event()
     release = Event()
@@ -235,7 +235,7 @@ async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypat
 
         async def render(_player: 'Player') -> bytes:
             await busy.wait()
-            raise NeedCatchError(error)
+            raise RequestError(error)
 
         result.on_reaction = reaction
         monkeypatch.setattr(query, 'make_query_image_v2', render)
