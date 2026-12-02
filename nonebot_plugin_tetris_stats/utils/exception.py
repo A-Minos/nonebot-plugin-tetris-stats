@@ -57,6 +57,10 @@ class RecordNotFoundError(NeedCatchError):
     """找不到用户的某种记录"""
 
 
+class TemplateUpdateError(NeedCatchError):
+    """模板更新失败。"""
+
+
 class FallbackError(NeedCatchError):
     """需要回滚至更通用的方法"""
 
