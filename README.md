@@ -78,7 +78,6 @@ pip install nonebot-plugin-tetris-stats
 ## ♿️ 使用
 
 - 参考 NoneBot2 文档 [加载插件](https://nonebot.dev/docs/tutorial/create-plugin#%E5%8A%A0%E8%BD%BD%E6%8F%92%E4%BB%B6)
-- 支持消息表情的平台会在命令原消息上显示「收到」和执行结果，运行超过 1.5 秒时还会显示「忙」。表情和命令回复独立发送。
 
 ## 🎉 鸣谢
 
