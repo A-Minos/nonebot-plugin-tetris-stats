@@ -9,7 +9,12 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from nonebot import get_adapter, get_driver
+from nonebot.adapters import satori
 from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment
+from nonebot.adapters.satori.config import ClientInfo
+from nonebot.adapters.satori.event import PrivateMessageCreatedEvent
+from nonebot.adapters.satori.models import ChannelType, LoginOnline, MessageObject, User
+from nonebot.compat import type_validate_python
 from nonebot.message import handle_event
 from tarina.lang import lang  # type: ignore[import-untyped]
 
@@ -140,6 +145,56 @@ async def test_query_reacts_to_the_original_message_and_sends_one_reply(
 
     expected = ('269', '307', '478') if alias_match else ('307', '478')
     assert sorted(result.reactions) == [(result.message_id, face, True) for face in expected]
+
+
+@pytest.mark.parametrize(
+    ('platform', 'expected_faces'),
+    [('chronocat', ('269', '307', '478')), ('discord', ())],
+)
+async def test_satori_reactions_follow_the_underlying_platform(
+    monkeypatch: pytest.MonkeyPatch, platform: str, expected_faces: tuple[str, ...]
+) -> None:
+    from nonebot_plugin_orm import get_session  # noqa: PLC0415
+
+    from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias  # noqa: PLC0415
+
+    async with get_session() as session:
+        await session.merge(TETRIOPlayerAlias(alias='platformalias', uid='abcdefabcdefabcdefabcdef'))
+        await session.commit()
+
+    login = LoginOnline(sn=0, adapter='satori', platform=platform, user=User(id='1'))
+    bot = satori.Bot(get_adapter(satori.Adapter), '1', login, ClientInfo(port=5140), [])
+    event = type_validate_python(
+        PrivateMessageCreatedEvent,
+        {
+            'type': 'message-created',
+            'timestamp': 0,
+            'login': login,
+            'channel': {'id': platform, 'type': ChannelType.DIRECT},
+            'user': {'id': '31001'},
+            'message': {'id': str(next(_MESSAGE_IDS)), 'content': 'ioalias list platformalias'},
+        },
+    )
+    reactions: list[str] = []
+    replies: list[str] = []
+
+    async def call_api(_bot: satori.Bot, api: str, **data: object) -> object:
+        if api == 'reaction_create':
+            assert data['message_id'] == event.message.id
+            reactions.append(cast('str', data['emoji_id']))
+            return None
+        if api == 'message_create':
+            content = cast('str', data['content'])
+            replies.append(content)
+            return [MessageObject(id='reply', content=content)]
+        pytest.fail(f'Unexpected Satori API: {api}')
+
+    monkeypatch.setattr(satori.Bot, 'call_api', call_api)
+    async with group_query(monkeypatch):
+        await handle_event(bot, event)
+
+    assert replies == ['platformalias']
+    assert tuple(sorted(reactions)) == expected_faces
 
 
 @pytest.mark.parametrize('private', [False, True])

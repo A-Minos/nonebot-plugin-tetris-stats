@@ -1,6 +1,7 @@
 from typing import Annotated, TypeAlias
 
 from arclet.alconna import Arg
+from nonebot.adapters import Bot
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage, message_reaction
@@ -12,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
+from ...reactions import reaction_faces
 from ...utils.exception import MessageFormatError
 from . import alc, assign, command, get_player
 from .api import Player
@@ -20,12 +22,13 @@ from .exception import AliasConflictError, AliasNotFoundError
 from .models import TETRIOPlayerAlias
 
 
-async def resolve_player(who: str) -> Player:
+async def resolve_player(who: str, bot: Bot) -> Player:
     if not who.startswith('~'):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
         if entry is not None:
-            await message_reaction('269')
+            if (faces := reaction_faces(bot)) is not None:
+                await message_reaction(faces.alias_hit)
             who = entry.uid
     else:
         who = who.removeprefix('~')
