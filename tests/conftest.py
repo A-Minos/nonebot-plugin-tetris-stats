@@ -13,6 +13,7 @@ os.environ['ENVIRONMENT'] = 'test'
 
 def pytest_configure(config: pytest.Config) -> None:
     config.stash[NONEBOT_INIT_KWARGS] = {
+        'driver': '~fastapi+~aiohttp',
         'log_level': 'DEBUG',
         'sqlalchemy_database_url': 'sqlite+aiosqlite:///:memory:',
     }
