@@ -19,14 +19,14 @@ class ReactionFaces:
     alias_hit: str
 
 
-_QQ_FACES = ReactionFaces(received='307', busy='373', success='478', failure='479', alias_hit='269')
-_PLATFORM_FACES = {
-    (SupportAdapter.onebot11, SupportScope.qq_client): _QQ_FACES,
-    (SupportAdapter.milky, SupportScope.qq_client): _QQ_FACES,
-    (SupportAdapter.kritor, SupportScope.qq_client): _QQ_FACES,
-    (SupportAdapter.qq, SupportScope.qq_api): _QQ_FACES,
-    (SupportAdapter.satori, SupportScope.qq_client): _QQ_FACES,
-    (SupportAdapter.satori, SupportScope.qq_api): _QQ_FACES,
+QQ = ReactionFaces(received='307', busy='373', success='478', failure='479', alias_hit='269')
+PLATFORM = {
+    (SupportAdapter.onebot11, SupportScope.qq_client): QQ,
+    (SupportAdapter.milky, SupportScope.qq_client): QQ,
+    (SupportAdapter.kritor, SupportScope.qq_client): QQ,
+    (SupportAdapter.qq, SupportScope.qq_api): QQ,
+    (SupportAdapter.satori, SupportScope.qq_client): QQ,
+    (SupportAdapter.satori, SupportScope.qq_api): QQ,
 }
 
 
@@ -38,7 +38,7 @@ def reaction_faces(bot: Bot) -> ReactionFaces | None:
     if (interface := get_interface(bot)) is None:
         return None
     info = interface.basic_info()
-    return _PLATFORM_FACES.get((info['adapter'], info['scope']))
+    return PLATFORM.get((info['adapter'], info['scope']))
 
 
 async def reaction_busy(emoji_id: str) -> None:
