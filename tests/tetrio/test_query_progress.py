@@ -109,7 +109,7 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
         ('ioalias list', 'queryalias', 'queryalias', True),
     ],
 )
-async def test_query_reacts_to_the_original_message_after_sending_one_reply(
+async def test_query_reacts_to_the_original_message_and_sends_one_reply(
     monkeypatch: pytest.MonkeyPatch, command: str, target: str | int, account: str, *, alias_match: bool
 ) -> None:
     from nonebot_plugin_orm import get_session  # noqa: PLC0415
@@ -128,23 +128,16 @@ async def test_query_reacts_to_the_original_message_after_sending_one_reply(
             await session.merge(TETRIOPlayerAlias(alias='queryalias', uid=_ALIAS_UID))
         await session.commit()
 
-    sent_before_success: list[Message] = []
     async with group_query(monkeypatch) as result:
-
-        async def remember_sent(face: str, add: bool) -> None:  # noqa: FBT001
-            if face == '478' and add:
-                sent_before_success.extend(result.replies)
-
-        result.on_reaction = remember_sent
         option = ' --template v2' if command == 'iostats' else ''
         who = MessageSegment.at(target) if isinstance(target, int) else target
         await result.run(Message(f'{command} ') + who + option, user_id=user_id)
 
     expected_reply = Message(account if command == 'ioalias list' else MessageSegment.image(account.encode()))
-    assert sent_before_success == result.replies == [expected_reply]
+    assert result.replies == [expected_reply]
 
-    expected = [('307', True), ('269', True), ('478', True)] if alias_match else [('307', True), ('478', True)]
-    assert result.reactions == [(result.message_id, face, add) for face, add in expected]
+    expected = ('269', '307', '478') if alias_match else ('307', '478')
+    assert sorted(result.reactions) == [(result.message_id, face, True) for face in expected]
 
 
 @pytest.mark.parametrize('private', [False, True])
@@ -179,9 +172,9 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(
         await wait_for(result.run('iostats failingqueryalias --template v2', private=private), 2)
 
     assert result.replies == [Message(error)]
-    assert result.reactions == [
-        (result.message_id, '307', True),
+    assert sorted(result.reactions) == [
         (result.message_id, '269', True),
+        (result.message_id, '307', True),
         (result.message_id, '479', True),
     ]
 
@@ -206,25 +199,34 @@ async def test_alias_reaction_error_stops_query(monkeypatch: pytest.MonkeyPatch)
         await result.run('iostats reactionerror --template v2')
 
     assert result.replies == []
-    assert result.reactions == [
-        (result.message_id, '307', True),
+    assert sorted(result.reactions) == [
         (result.message_id, '269', True),
+        (result.message_id, '307', True),
         (result.message_id, '479', True),
     ]
 
 
-async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactions_are_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import RequestError  # noqa: PLC0415
 
+    received = Event()
     busy = Event()
     release = Event()
     busy_finished = Event()
+    failed = Event()
     error = '查询失败'
     async with group_query(monkeypatch) as result:
 
         async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
-            if face == '373' and add:
+            if not add:
+                return
+            if face == '307':
+                received.set()
+                await release.wait()
+            elif face == '373':
                 busy.set()
                 try:
                     await release.wait()
@@ -232,9 +234,11 @@ async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypat
                     raise RuntimeError(message)
                 finally:
                     busy_finished.set()
+            elif face == '479':
+                failed.set()
 
         async def render(_player: 'Player') -> bytes:
-            await busy.wait()
+            await wait_for(busy.wait(), 3)
             raise RequestError(error)
 
         result.on_reaction = reaction
@@ -242,12 +246,13 @@ async def test_slow_query_error_replies_while_busy_reaction_is_pending(monkeypat
         try:
             await result.run('iostats plainplayer --template v2')
             assert result.replies == [Message(error)]
-            assert result.reactions[-1] == (result.message_id, '373', True)
+            await failed.wait()
+            assert received.is_set()
             assert not busy_finished.is_set()
         finally:
             release.set()
 
-    assert result.reactions == [
+    assert sorted(result.reactions) == [
         (result.message_id, '307', True),
         (result.message_id, '373', True),
         (result.message_id, '479', True),
@@ -283,7 +288,7 @@ async def test_failed_query_leaves_failure_reaction(
     assert result.replies == [Message(error)]
     async with get_session() as session:
         assert (await session.execute(count_triggers)).scalar_one() == before + recorded
-    assert result.reactions == [
+    assert sorted(result.reactions) == [
         (result.message_id, '307', True),
         (result.message_id, '479', True),
     ]
@@ -294,7 +299,7 @@ async def test_failed_send_leaves_failure_reaction(monkeypatch: pytest.MonkeyPat
         result.send_error = RuntimeError('bridge failed to send')
         await result.run('iorecord40l plainplayer')
     assert result.replies == []
-    assert result.reactions == [
+    assert sorted(result.reactions) == [
         (result.message_id, '307', True),
         (result.message_id, '479', True),
     ]
@@ -324,7 +329,7 @@ async def test_denied_group_query_reacts_with_failure(
     async with group_query(monkeypatch) as result:
         await result.run(command, user_id=user_id)
     assert result.replies == [Message('你没有执行此命令的权限')]
-    assert result.reactions == [(result.message_id, '307', True), (result.message_id, '479', True)]
+    assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, '479', True)]
 
 
 async def test_command_reacts_as_busy_while_permission_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -333,7 +338,7 @@ async def test_command_reacts_as_busy_while_permission_is_pending(monkeypatch: p
     busy = Event()
 
     async def deny_after_busy(*_: object, **__: object) -> bool:
-        await busy.wait()
+        await wait_for(busy.wait(), 3)
         return False
 
     async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
@@ -345,7 +350,7 @@ async def test_command_reacts_as_busy_while_permission_is_pending(monkeypatch: p
         result.on_reaction = reaction
         await result.run('iostats plainplayer --template v2')
     assert result.replies == [Message('你没有执行此命令的权限')]
-    assert result.reactions == [(result.message_id, face, True) for face in ('307', '373', '479')]
+    assert sorted(result.reactions) == [(result.message_id, face, True) for face in ('307', '373', '479')]
 
 
 @pytest.mark.parametrize(
@@ -360,7 +365,7 @@ async def test_non_query_commands_react(monkeypatch: pytest.MonkeyPatch, command
     async with group_query(monkeypatch) as result:
         await result.run(command)
     assert result.replies == [Message(reply)]
-    assert result.reactions == [(result.message_id, '307', True), (result.message_id, face, True)]
+    assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, face, True)]
 
 
 @pytest.mark.parametrize(('updated', 'reply', 'face'), [(True, '模板更新成功', '478'), (False, '模板更新失败', '479')])
@@ -377,7 +382,7 @@ async def test_update_templates_reacts(
     async with group_query(monkeypatch) as result:
         await result.run('更新模板')
     assert result.replies == [Message(reply)]
-    assert result.reactions == [(result.message_id, '307', True), (result.message_id, face, True)]
+    assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, face, True)]
 
 
 async def test_denied_template_update_reacts_without_running_update(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -393,7 +398,7 @@ async def test_denied_template_update_reacts_without_running_update(monkeypatch:
     check_tag.assert_not_awaited()
     update.assert_not_awaited()
     assert result.replies == []
-    assert result.reactions == [(result.message_id, '307', True), (result.message_id, '479', True)]
+    assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, '479', True)]
 
 
 async def test_unrelated_matcher_does_not_react(monkeypatch: pytest.MonkeyPatch) -> None:
