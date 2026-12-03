@@ -1,14 +1,13 @@
 # ruff: noqa: S101
 
-from asyncio import Event, wait_for
+from asyncio import Event, get_running_loop, timeout, wait, wait_for
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from itertools import count
 from typing import TYPE_CHECKING, cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
-from anyio import create_task_group, fail_after
 from nonebot import get_adapter, get_driver
 from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment
 from nonebot.message import handle_event
@@ -35,6 +34,26 @@ class GroupQuery:
     on_reaction: 'Callable[[str, bool], Awaitable[None]] | None' = None
     send_error: Exception | None = None
 
+    async def call_api(self, api: str, **data: object) -> object:
+        if api == 'get_version_info':
+            return {'app_name': 'NapCat.Onebot'}
+        if api == 'get_group_info':
+            return {'group_id': data['group_id'], 'group_name': 'Tetris'}
+        if api == 'get_group_member_info':
+            return {'user_id': data['user_id'], 'card': '', 'sex': 'unknown'}
+        if api == 'set_msg_emoji_like':
+            face, add = cast('str', data['emoji_id']), cast('bool', data['set'])
+            self.reactions.append((cast('int', data['message_id']), face, add))
+            if self.on_reaction is not None:
+                await self.on_reaction(face, add)
+            return None
+        if api == 'send_msg':
+            if self.send_error is not None:
+                raise self.send_error
+            self.replies.append(cast('Message', data['message']))
+            return {'message_id': self.message_id + 10000}
+        pytest.fail(f'Unexpected OneBot API: {api}')
+
     async def run(self, command: str | Message, *, user_id: int = 31001, private: bool = False) -> None:
         message = Message(command)
         event_type = FakePrivateMessageEvent if private else FakeGroupMessageEvent
@@ -52,46 +71,26 @@ class GroupQuery:
 async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQuery]':
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.record import blitz, sprint  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.reactions import _reaction_tasks  # noqa: PLC0415
 
     result = GroupQuery()
-
-    async def call_api(_bot: Bot, api: str, **data: object) -> object:
-        if api == 'get_version_info':
-            return {'app_name': 'NapCat.Onebot'}
-        if api == 'get_group_info':
-            return {'group_id': data['group_id'], 'group_name': 'Tetris'}
-        if api == 'get_group_member_info':
-            return {'user_id': data['user_id'], 'card': '', 'sex': 'unknown'}
-        if api == 'set_msg_emoji_like':
-            face, add = cast('str', data['emoji_id']), cast('bool', data['set'])
-            result.reactions.append((cast('int', data['message_id']), face, add))
-            if result.on_reaction is not None:
-                await result.on_reaction(face, add)
-            return None
-        if api == 'send_msg':
-            if result.send_error is not None:
-                raise result.send_error
-            result.replies.append(cast('Message', data['message']))
-            return {'message_id': result.message_id + 10000}
-        pytest.fail(f'Unexpected OneBot API: {api}')
 
     async def render(player: 'Player', *_: object) -> bytes:
         return f'{player.user_id or player.user_name}'.encode()
 
-    monkeypatch.setattr(Bot, 'call_api', call_api)
+    monkeypatch.setattr(Bot, 'call_api', result.call_api)
     monkeypatch.setattr(query, 'make_query_image_v2', render)
     monkeypatch.setattr(sprint, 'make_sprint_image', render)
     monkeypatch.setattr(blitz, 'make_blitz_image', render)
     previous = lang.current
     lang.select('zh-CN')
-    try:
-        with fail_after(5):
-            async with create_task_group() as tasks:
-                # The test suite skips driver startup; give these events a real background task group.
-                monkeypatch.setattr(type(get_driver()), 'task_group', property(lambda _: tasks))
-                yield result
-    finally:
-        lang.select(previous)
+    async with timeout(5):
+        try:
+            yield result
+        finally:
+            lang.select(previous)
+            if _reaction_tasks:
+                await wait(_reaction_tasks)
 
 
 @pytest.mark.parametrize(
@@ -218,6 +217,9 @@ async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactio
     busy_finished = Event()
     failed = Event()
     error = '查询失败'
+    busy_error = RuntimeError('bridge unavailable')
+    exception_handler = Mock()
+    monkeypatch.setattr(get_running_loop(), 'call_exception_handler', exception_handler)
     async with group_query(monkeypatch) as result:
 
         async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
@@ -230,8 +232,7 @@ async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactio
                 busy.set()
                 try:
                     await release.wait()
-                    message = 'bridge unavailable'
-                    raise RuntimeError(message)
+                    raise busy_error
                 finally:
                     busy_finished.set()
             elif face == '479':
@@ -252,6 +253,8 @@ async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactio
         finally:
             release.set()
 
+    exception_handler.assert_called_once()
+    assert exception_handler.call_args.args[0]['exception'] is busy_error
     assert sorted(result.reactions) == [
         (result.message_id, '307', True),
         (result.message_id, '373', True),

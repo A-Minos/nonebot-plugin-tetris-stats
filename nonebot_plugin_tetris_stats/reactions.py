@@ -1,14 +1,20 @@
-from asyncio import sleep
-from collections.abc import AsyncIterator
+from asyncio import Task, create_task, sleep
+from collections.abc import AsyncIterator, Coroutine
 
-from anyio import TaskHandle
-from nonebot import get_driver
 from nonebot.matcher import Matcher
 from nonebot.message import run_postprocessor, run_preprocessor
 from nonebot.params import Depends
 from nonebot_plugin_alconna.uniseg import message_reaction
 
-busy: dict[Matcher, TaskHandle[None]] = {}
+busy: dict[Matcher, Task[object]] = {}
+_reaction_tasks: set[Task[object]] = set()
+
+
+def _start_reaction(coro: Coroutine[object, object, object]) -> Task[object]:
+    task = create_task(coro)
+    _reaction_tasks.add(task)
+    task.add_done_callback(_reaction_tasks.discard)
+    return task
 
 
 async def reaction_busy(matcher: Matcher) -> None:
@@ -37,9 +43,8 @@ async def _(
 ) -> None:
     if matcher.plugin is None or matcher.plugin.module_name != __package__:
         return
-    tasks = get_driver().task_group
-    tasks.start_soon(message_reaction, '307')
-    busy[matcher] = tasks.start_soon(reaction_busy, matcher)
+    _start_reaction(message_reaction('307'))
+    busy[matcher] = _start_reaction(reaction_busy(matcher))
 
 
 @run_postprocessor
@@ -47,4 +52,4 @@ async def _(matcher: Matcher, exception: Exception | None) -> None:
     if matcher.plugin is None or matcher.plugin.module_name != __package__:
         return
     cancel_busy(matcher)
-    get_driver().task_group.start_soon(message_reaction, '478' if exception is None else '479')
+    _start_reaction(message_reaction('478' if exception is None else '479'))

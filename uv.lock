@@ -3232,7 +3232,6 @@ default-groups = ["dev", "typecheck"]
 dependencies = [
     { name = "aiocache" },
     { name = "aiofiles" },
-    { name = "anyio" },
     { name = "arclet-alconna" },
     { name = "async-lru" },
     { name = "fake-useragent" },
@@ -3301,7 +3300,6 @@ typecheck = [
 requires-dist = [
     { name = "aiocache", specifier = ">=0.12.3" },
     { name = "aiofiles", specifier = ">=24.1.0" },
-    { name = "anyio", specifier = ">=4.14.0" },
     { name = "arclet-alconna", specifier = "<2" },
     { name = "async-lru", specifier = ">=2.0.4" },
     { name = "fake-useragent", specifier = ">=2.0.3" },
