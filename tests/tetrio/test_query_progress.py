@@ -71,7 +71,7 @@ class GroupQuery:
 async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQuery]':
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.record import blitz, sprint  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.reactions import _reaction_tasks  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.reactions import tasks  # noqa: PLC0415
 
     result = GroupQuery()
 
@@ -89,8 +89,9 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
             yield result
         finally:
             lang.select(previous)
-            if _reaction_tasks:
-                await wait(_reaction_tasks)
+            if tasks:
+                await wait(tasks)
+            assert not tasks
 
 
 @pytest.mark.parametrize(
