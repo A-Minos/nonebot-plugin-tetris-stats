@@ -1,6 +1,6 @@
 # ruff: noqa: S101
 
-from asyncio import Event, get_running_loop, timeout, wait, wait_for
+from asyncio import CancelledError, Event, get_running_loop, timeout, wait, wait_for
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from itertools import count
@@ -71,7 +71,7 @@ class GroupQuery:
 async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQuery]':
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.record import blitz, sprint  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.reactions import tasks  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.reactions import busy, tasks  # noqa: PLC0415
 
     result = GroupQuery()
 
@@ -89,8 +89,10 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
             yield result
         finally:
             lang.select(previous)
-            if tasks:
-                await wait(tasks)
+            pending = tasks.union(busy.values())
+            if pending:
+                await wait(pending)
+            assert not busy
             assert not tasks
 
 
@@ -206,21 +208,16 @@ async def test_alias_reaction_error_stops_query(monkeypatch: pytest.MonkeyPatch)
     ]
 
 
-async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactions_are_pending(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_slow_query_cancels_in_flight_busy_reaction_on_completion(monkeypatch: pytest.MonkeyPatch) -> None:
     from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import RequestError  # noqa: PLC0415
 
     received = Event()
     busy = Event()
     release = Event()
-    busy_finished = Event()
+    busy_cancelled = Event()
     failed = Event()
     error = '查询失败'
-    busy_error = RuntimeError('bridge unavailable')
-    exception_handler = Mock()
-    monkeypatch.setattr(get_running_loop(), 'call_exception_handler', exception_handler)
     async with group_query(monkeypatch) as result:
 
         async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
@@ -233,9 +230,9 @@ async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactio
                 busy.set()
                 try:
                     await release.wait()
-                    raise busy_error
-                finally:
-                    busy_finished.set()
+                except CancelledError:
+                    busy_cancelled.set()
+                    raise
             elif face == '479':
                 failed.set()
 
@@ -250,12 +247,10 @@ async def test_slow_query_replies_and_reacts_with_failure_while_progress_reactio
             assert result.replies == [Message(error)]
             await failed.wait()
             assert received.is_set()
-            assert not busy_finished.is_set()
+            await wait_for(busy_cancelled.wait(), 1)
         finally:
             release.set()
 
-    exception_handler.assert_called_once()
-    assert exception_handler.call_args.args[0]['exception'] is busy_error
     assert sorted(result.reactions) == [
         (result.message_id, '307', True),
         (result.message_id, '373', True),
@@ -336,10 +331,14 @@ async def test_denied_group_query_reacts_with_failure(
     assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, '479', True)]
 
 
-async def test_command_reacts_as_busy_while_permission_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_pending_permission_replies_even_if_busy_reaction_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     from nonebot_plugin_permission import system  # noqa: PLC0415
 
     busy = Event()
+    busy_failed = Event()
+    busy_error = RuntimeError('bridge unavailable')
+    exception_handler = Mock(side_effect=lambda _: busy_failed.set())
+    monkeypatch.setattr(get_running_loop(), 'call_exception_handler', exception_handler)
 
     async def deny_after_busy(*_: object, **__: object) -> bool:
         await wait_for(busy.wait(), 3)
@@ -348,12 +347,16 @@ async def test_command_reacts_as_busy_while_permission_is_pending(monkeypatch: p
     async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
         if face == '373' and add:
             busy.set()
+            raise busy_error
 
     monkeypatch.setattr(system, 'has_permission', deny_after_busy)
     async with group_query(monkeypatch) as result:
         result.on_reaction = reaction
         await result.run('iostats plainplayer --template v2')
+        await busy_failed.wait()
     assert result.replies == [Message('你没有执行此命令的权限')]
+    exception_handler.assert_called_once()
+    assert exception_handler.call_args.args[0]['exception'] is busy_error
     assert sorted(result.reactions) == [(result.message_id, face, True) for face in ('307', '373', '479')]
 
 

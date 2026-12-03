@@ -10,14 +10,13 @@ busy: dict[Matcher, Task[None]] = {}
 tasks: set[Task[None]] = set()
 
 
-async def reaction_busy(matcher: Matcher) -> None:
+async def reaction_busy() -> None:
     await sleep(1.5)
-    if busy.pop(matcher, None) is not None:
-        await message_reaction('373')
+    await message_reaction('373')
 
 
 def cancel_busy(matcher: Matcher) -> None:
-    if (task := busy.pop(matcher, None)) is not None:
+    if (task := busy.get(matcher)) is not None and not task.cancelling():
         task.cancel()
 
 
@@ -38,10 +37,8 @@ async def _(
         return
     tasks.add(task := create_task(message_reaction('307')))
     task.add_done_callback(tasks.discard)
-    tasks.add(task := create_task(reaction_busy(matcher)))
-    busy[matcher] = task
-    task.add_done_callback(tasks.discard)
-    task.add_done_callback(lambda _: cancel_busy(matcher))
+    busy[matcher] = task = create_task(reaction_busy())
+    task.add_done_callback(lambda _: busy.pop(matcher, None))
 
 
 @run_postprocessor
