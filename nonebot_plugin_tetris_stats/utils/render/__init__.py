@@ -26,21 +26,26 @@ def pre_render(hook: PreRenderHook) -> PreRenderHook:
     return hook
 
 
-async def render(
-    data: Base,
-) -> str:
+async def _serialize(data: Base) -> str:
     for hook in pre_render_hooks:
         await hook(data)
     if PYDANTIC_V2:
-        return await env.get_template('index.html').render_async(data=data.model_dump_json(by_alias=True))
-    return await env.get_template('index.html').render_async(data=data.json(by_alias=True))
+        return data.model_dump_json(by_alias=True)
+    return data.json(by_alias=True)
+
+
+async def render(data: Base) -> str:
+    payload = await _serialize(data)
+    return await env.get_template('index.html').render_async(data=payload)
 
 
 async def render_image(
     data: Base,
 ) -> bytes:
-    async with HostPage(page=await render(data)) as page_hash:
-        return await screenshot(f'http://{get_self_netloc()}/host/{page_hash}.html#/{data.path}')
+    payload = await _serialize(data)
+    template = env.get_template('index.html')
+    async with HostPage(page=await template.render_async(data=payload)) as page_hash:
+        return await screenshot(f'http://{get_self_netloc()}/host/{page_hash}.html#/{data.path}', template, payload)
 
 
 __all__ = ['pre_render', 'render', 'render_image']
