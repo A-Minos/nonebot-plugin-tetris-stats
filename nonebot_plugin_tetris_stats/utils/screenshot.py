@@ -1,6 +1,8 @@
 from asyncio import Condition
 from contextlib import suppress
+from weakref import WeakKeyDictionary
 
+from jinja2 import Template
 from playwright.async_api import BrowserContext, Page, TimeoutError  # noqa: A004
 
 from ..config.config import config
@@ -11,10 +13,7 @@ from .time_it import time_it
 
 
 class PagePool:
-    """固定的渲染页池: 容量按已创建的页面数算, 每个页面同时只渲染一张图
-
-    每次 new_page 都要重开一个内容进程, Firefox 上约 0.7s, 复用页面能把渲染降到 0.3s 左右
-    """
+    """固定的渲染页池: 每个页面同时只渲染一张图。"""
 
     def __init__(self, size: int) -> None:
         self._size = size
@@ -53,6 +52,8 @@ class PagePool:
 
 
 pool = PagePool(config.tetris.screenshot_pool_size)
+# Jinja 更新入口模板时会返回新的 Template, 旧文档需要完整导航。
+_loaded_templates: WeakKeyDictionary[Page, Template] = WeakKeyDictionary()
 
 
 async def context_factory() -> BrowserContext:
@@ -61,13 +62,28 @@ async def context_factory() -> BrowserContext:
 
 @retry(exception_type=TimeoutError, reply=Lang.retry.screenshot)
 @time_it
-async def screenshot(url: str) -> bytes:
+async def screenshot(url: str, template: Template, data: str) -> bytes:
     context = await BrowserManager.get_context('screenshot', factory=context_factory)
     page = await pool.acquire(context)
     try:
         # 从默认视口开始, 和新建 page 时的初始状态一致
         await page.set_viewport_size({'width': 1280, 'height': 720})
-        await page.goto(url)
+        if _loaded_templates.get(page) is not template or not await page.evaluate(
+            """
+            async ({url, data}) => {
+                const target = new URL(url);
+                if (location.origin !== target.origin || location.hash !== target.hash || !window.__TETRIS_RENDER__)
+                    return false;
+                if (location.href === url) return true;
+                await window.__TETRIS_RENDER__(data);
+                history.replaceState(history.state, '', url);
+                return true;
+            }
+            """,
+            {'url': url, 'data': data},
+        ):
+            await page.goto(url)
+            _loaded_templates[page] = template
         await page.wait_for_selector('#content')
         # 字体和图片没就绪时字形和度量都不是最终状态
         for expression in (
