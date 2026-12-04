@@ -78,7 +78,7 @@ pip install nonebot-plugin-tetris-stats
 ## ♿️ 使用
 
 - 参考 NoneBot2 文档 [加载插件](https://nonebot.dev/docs/tutorial/create-plugin#%E5%8A%A0%E8%BD%BD%E6%8F%92%E4%BB%B6)
-- 发送 `更新模板` 可安装最新截图模板。支持页面复用的模板会在连续渲染同类成绩图时直接切换数据，保留原有截图清晰度。
+- 发送 `更新模板` 可安装最新截图模板。连续截图时，浏览器会在同一页面切换成绩数据，等本次图表就绪后再截图。旧模板仍按原方式加载。
 
 ## 🎉 鸣谢
 

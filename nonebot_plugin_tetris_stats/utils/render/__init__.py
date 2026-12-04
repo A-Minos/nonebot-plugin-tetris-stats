@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from jinja2 import Environment, FileSystemLoader
 from nonebot.compat import PYDANTIC_V2
 
-from ..host import HostPage, get_self_netloc
+from ..host import get_self_netloc, host_content
 from ..screenshot import screenshot
 from ..templates import TEMPLATES_DIR
 from .schemas.base import Base
@@ -39,13 +39,20 @@ async def render(data: Base) -> str:
     return await env.get_template('index.html').render_async(data=payload)
 
 
-async def render_image(
-    data: Base,
-) -> bytes:
-    payload = await _serialize(data)
-    template = env.get_template('index.html')
-    async with HostPage(page=await template.render_async(data=payload)) as page_hash:
-        return await screenshot(f'http://{get_self_netloc()}/host/{page_hash}.html#/{data.path}', template, payload)
+async def render_image(data: Base) -> bytes:
+    base_url = f'http://{get_self_netloc()}/host'
+    try:
+        revision = (TEMPLATES_DIR / 'render.html').stat().st_mtime_ns
+    except FileNotFoundError:
+        with host_content(await render(data), 'html') as digest:
+            return await screenshot(f'{base_url}/{digest}.html#/{data.path}')
+
+    with host_content(await _serialize(data), 'json') as digest:
+        fragment = f'#/{data.path}?data={digest}'
+        return await screenshot(
+            f'{base_url}/render.html?v={revision}{fragment}',
+            f'html[data-rendered="{fragment}"] #content',
+        )
 
 
 __all__ = ['pre_render', 'render', 'render_image']

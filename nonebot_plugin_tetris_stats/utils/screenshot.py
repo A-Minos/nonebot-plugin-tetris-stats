@@ -1,8 +1,6 @@
 from asyncio import Condition
 from contextlib import suppress
-from weakref import WeakKeyDictionary
 
-from jinja2 import Template
 from playwright.async_api import BrowserContext, Page, TimeoutError  # noqa: A004
 
 from ..config.config import config
@@ -52,8 +50,6 @@ class PagePool:
 
 
 pool = PagePool(config.tetris.screenshot_pool_size)
-# Jinja 更新入口模板时会返回新的 Template, 旧文档需要完整导航。
-_loaded_templates: WeakKeyDictionary[Page, Template] = WeakKeyDictionary()
 
 
 async def context_factory() -> BrowserContext:
@@ -62,29 +58,19 @@ async def context_factory() -> BrowserContext:
 
 @retry(exception_type=TimeoutError, reply=Lang.retry.screenshot)
 @time_it
-async def screenshot(url: str, template: Template, data: str) -> bytes:
+async def screenshot(url: str, ready_selector: str = '#content') -> bytes:
     context = await BrowserManager.get_context('screenshot', factory=context_factory)
     page = await pool.acquire(context)
     try:
         # 从默认视口开始, 和新建 page 时的初始状态一致
         await page.set_viewport_size({'width': 1280, 'height': 720})
-        if _loaded_templates.get(page) is not template or not await page.evaluate(
-            """
-            async ({url, data}) => {
-                const target = new URL(url);
-                if (location.origin !== target.origin || location.hash !== target.hash || !window.__TETRIS_RENDER__)
-                    return false;
-                if (location.href === url) return true;
-                await window.__TETRIS_RENDER__(data);
-                history.replaceState(history.state, '', url);
-                return true;
-            }
-            """,
-            {'url': url, 'data': data},
-        ):
+        if page.url != url:
             await page.goto(url)
-            _loaded_templates[page] = template
-        await page.wait_for_selector('#content')
+        # 按帧检查就绪标记。元素等待的退避轮询会额外等几十毫秒。
+        await page.wait_for_function(
+            'selector => document.querySelector(selector)?.checkVisibility()',
+            arg=ready_selector,
+        )
         # 字体和图片没就绪时字形和度量都不是最终状态
         for expression in (
             "document.fonts.status === 'loaded'",
