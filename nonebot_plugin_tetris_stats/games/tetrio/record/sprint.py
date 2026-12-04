@@ -4,7 +4,6 @@ from datetime import timedelta
 from hashlib import md5
 
 from nonebot.adapters import Event
-from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import At, Option
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -15,7 +14,7 @@ from yarl import URL
 
 from ....db import query_bind_info, trigger
 from ....i18n import Lang
-from ....utils.exception import RecordNotFoundError, RequestError
+from ....utils.exception import CommandFailedError, RecordNotFoundError, RequestError
 from ....utils.host import get_self_netloc
 from ....utils.lang import get_lang
 from ....utils.metrics import get_metrics
@@ -41,9 +40,8 @@ alc.shortcut(
 
 
 @assign('TETRIO.record.sprint')
-async def _(  # noqa: PLR0913, PLR0917
+async def _(
     event: Event,
-    matcher: Matcher,
     who: At | Me,
     event_session: Uninfo,
     record_type: RecordType | None = None,
@@ -64,7 +62,8 @@ async def _(  # noqa: PLR0913, PLR0917
                 game_platform=GAME_TYPE,
             )
         if bind is None:
-            await matcher.finish(Lang.bind.not_found())
+            await UniMessage.i18n(Lang.bind.not_found).send()
+            raise CommandFailedError
         player = Player(user_id=bind.game_account, trust=True)
         await (
             (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage())
@@ -74,8 +73,8 @@ async def _(  # noqa: PLR0913, PLR0917
 
 @assign('TETRIO.record.sprint')
 async def _(
-    event_session: Uninfo,
     player: PlayerDep,
+    event_session: Uninfo,
     record_type: RecordType | None = None,
     index: int | None = None,
 ):

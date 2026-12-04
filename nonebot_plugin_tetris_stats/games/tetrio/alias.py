@@ -1,9 +1,10 @@
 from typing import Annotated, TypeAlias
 
 from arclet.alconna import Arg
+from nonebot.adapters import Bot
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import UniMessage
+from nonebot_plugin_alconna.uniseg import UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -12,25 +13,26 @@ from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
 from ...i18n import Lang
-from ...utils.exception import MessageFormatError, NeedCatchError
+from ...reactions import reaction_faces
+from ...utils.exception import MessageFormatError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
+from .exception import AliasConflictError, AliasNotFoundError
 from .models import TETRIOPlayerAlias
 
 
-async def resolve_player(who: str) -> Player:
-    uid = None
+async def resolve_player(who: str, bot: Bot) -> Player:
     if not who.startswith('~'):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, who)
         if entry is not None:
-            uid = entry.uid
-            await UniMessage.i18n(Lang.alias.resolving, alias=who).send()
-    try:
-        return get_player(uid or who.removeprefix('~'))
-    except MessageFormatError as error:
-        await UniMessage(error.render()).finish()
+            if (faces := reaction_faces(bot)) is not None:
+                await message_reaction(faces.alias_hit)
+            who = entry.uid
+    else:
+        who = who.removeprefix('~')
+    return get_player(who)
 
 
 PlayerDep: TypeAlias = Annotated[Player, Depends(resolve_player)]
@@ -60,7 +62,7 @@ alc.shortcut(
 @assign('TETRIO.alias.add')
 async def _(alias: str, account: Player, event_session: Uninfo):
     if '~' in alias:
-        raise NeedCatchError(Lang.alias.reserved_character)
+        raise MessageFormatError(Lang.alias.reserved_character)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -78,7 +80,7 @@ async def _(alias: str, account: Player, event_session: Uninfo):
                 if selected is None:
                     raise
                 if selected.uid != uid:
-                    raise NeedCatchError(Lang.alias.conflict, alias=alias) from error
+                    raise AliasConflictError(Lang.alias.conflict, alias=alias) from error
         await UniMessage(Lang.alias.saved(alias=alias)).finish()
 
 
@@ -93,7 +95,7 @@ async def _(alias: str, event_session: Uninfo):
         async with get_session() as session:
             entry = await session.get(TETRIOPlayerAlias, alias)
             if entry is None:
-                raise NeedCatchError(Lang.alias.not_found, alias=alias)
+                raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await session.delete(entry)
             await session.commit()
         await UniMessage(Lang.alias.removed(alias=alias)).finish()

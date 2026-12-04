@@ -36,4 +36,4 @@ __plugin_meta__ = PluginMetadata(
     },
 )
 
-from . import games  # noqa: F401, E402
+from . import games, reactions  # noqa: F401, E402

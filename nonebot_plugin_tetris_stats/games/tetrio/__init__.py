@@ -24,7 +24,18 @@ command = Subcommand(
 )
 
 
-from . import alias, bind, config, list, mask, query, rank, record, unbind, verify  # noqa: A004, E402
+from . import (  # noqa: E402
+    alias,
+    bind,
+    config,
+    list,  # noqa: A004
+    mask,
+    query,
+    rank,
+    record,
+    unbind,
+    verify,
+)
 
 main_command.add(command)
 

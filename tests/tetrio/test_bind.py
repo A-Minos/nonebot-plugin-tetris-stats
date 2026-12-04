@@ -6,6 +6,7 @@ from tests.fake_event import FakeGroupMessageEvent
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures('mock_reactions')
 @pytest.mark.parametrize(
     ('locale', 'expected'),
     [('zh-CN', '用户名/ID不合法'), ('en-US', 'Username/ID is invalid')],

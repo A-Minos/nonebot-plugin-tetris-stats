@@ -8,6 +8,7 @@ from zipfile import ZipFile
 from aiofiles import open as aopen
 from httpx import AsyncClient
 from nonebot import get_driver
+from nonebot.adapters import Bot, Event
 from nonebot.log import logger
 from nonebot.permission import SUPERUSER
 from nonebot_plugin_alconna import Alconna, Args, Option, on_alconna
@@ -15,13 +16,14 @@ from rich.progress import Progress
 
 from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
+from .exception import PermissionDeniedError, TemplateUpdateError
 
 driver = get_driver()
 
 TEMPLATES_DIR = config.tetris.dev.template_path or DATA_PATH / 'templates'
 
 
-alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})), permission=SUPERUSER)
+alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})))
 
 
 async def download_templates(tag: str) -> Path:
@@ -116,13 +118,15 @@ async def check_tag(tag: str) -> bool:
 
 
 @alc.handle()
-async def _(revision: str | None = None):
+async def _(bot: Bot, event: Event, revision: str | None = None):
+    if not await SUPERUSER(bot, event):
+        raise PermissionDeniedError
     if revision is not None and not await check_tag(revision):
-        await alc.finish(Lang.template_ui.invalid_tag(revision=revision))
+        raise TemplateUpdateError(Lang.template_ui.invalid_tag, revision=revision)
     logger.info('开始更新模板')
     if await init_templates(revision or 'latest'):
         await alc.finish(Lang.template_ui.update_success())
-    await alc.finish(Lang.template_ui.update_failed())
+    raise TemplateUpdateError(Lang.template_ui.update_failed)
 
 
 if config.tetris.dev.enable_template_check:

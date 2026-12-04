@@ -1,9 +1,6 @@
 from datetime import timedelta
 
 from arclet.alconna import Arg
-from nonebot import get_driver
-from nonebot.adapters import Event
-from nonebot.matcher import Matcher
 from nonebot_plugin_alconna import Args, At, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import Image, UniMessage
 from nonebot_plugin_orm import get_session
@@ -16,7 +13,7 @@ from sqlalchemy import select
 from ....db import query_bind_info, resolve_compare_delta, trigger
 from ....i18n import Lang
 from ....utils.duration import parse_duration
-from ....utils.exception import FallbackError
+from ....utils.exception import CommandFailedError, FallbackError
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
@@ -27,8 +24,6 @@ from ..models import TETRIOUserConfig
 from ..typedefs import Template
 from .v1 import make_query_image_v1
 from .v2 import make_query_image_v2
-
-driver = get_driver()
 
 command.add(
     Subcommand(
@@ -72,7 +67,7 @@ alc.shortcut(
 add_block_handlers(assign('TETRIO.query'))
 
 
-async def make_query_result(player: Player, template: Template, compare_delta: timedelta) -> UniMessage:
+async def make_query_result(player: Player, template: Template, compare_delta: timedelta) -> UniMessage[Image]:
     if template == 'v1':
         try:
             return UniMessage.image(raw=await make_query_image_v1(player, compare_delta))
@@ -84,10 +79,8 @@ async def make_query_result(player: Player, template: Template, compare_delta: t
 
 
 @assign('TETRIO.query')
-async def _(  # noqa: PLR0913, PLR0917
+async def _(
     user: NBUser,
-    event: Event,
-    matcher: Matcher,
     who: At | Me,
     event_session: Uninfo,
     template: Template | None = None,
@@ -107,29 +100,29 @@ async def _(  # noqa: PLR0913, PLR0917
         async with get_session() as session:
             bind = await query_bind_info(
                 session=session,
-                user=await get_user(event_session.scope, who.target if isinstance(who, At) else event.get_user_id()),
+                user=await get_user(event_session.scope, who.target) if isinstance(who, At) else user,
                 game_platform=GAME_TYPE,
             )
+            if bind is None:
+                await UniMessage.i18n(Lang.bind.not_found).send()
+                raise CommandFailedError
+            player = Player(user_id=bind.game_account, trust=True)
             if template is None:
                 template = await session.scalar(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        if bind is None:
-            await matcher.finish(Lang.bind.not_found())
-        player = Player(user_id=bind.game_account, trust=True)
         result = await make_query_result(player, template or 'v1', compare_delta)
-        warning = UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()
-        if not bind.verify and not result.has(Image):
-            warning += '\n'
-        await (warning + result).finish()
+        await (
+            (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()) + result
+        ).finish()
 
 
 @assign('TETRIO.query')
 async def _(
     user: NBUser,
-    event_session: Uninfo,
     player: PlayerDep,
+    event_session: Uninfo,
     template: Template | None = None,
     compare: timedelta | None = None,
 ):
