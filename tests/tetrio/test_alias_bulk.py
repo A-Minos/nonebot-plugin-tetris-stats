@@ -4,8 +4,10 @@ from json import dumps
 from typing import TYPE_CHECKING
 
 import pytest
+from nonebot.adapters.onebot.v11 import Message, MessageSegment
 from sqlalchemy import select
 
+from tests.fake_event import FakeGroupMessageEvent
 from tests.tetrio import test_alias
 from tests.tetrio.test_alias import UID
 
@@ -65,3 +67,23 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
 
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '已删除 两 个空格。'
     assert '两 个空格' not in await active_aliases()
+
+    extras = [f'extra-{n}' for n in range(7)]
+    missing = await command_sender(manager, f'{command} {dumps(extras)}')
+    assert missing == '已删除 0 项，未找到 7 项。未找到："extra-0", "extra-1", "extra-2", "extra-3", "extra-4", …'
+
+
+@pytest.mark.parametrize(
+    'message',
+    [
+        Message('ioalias list ["不应该删除"]'),
+        Message('ioalias remove-many ["不应该删除"]') + MessageSegment.at(78),
+    ],
+)
+async def test_bulk_parser_rejects_wrong_prefix_and_non_text(message: Message) -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio.alias import _read_bulk_aliases  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.exception import MessageFormatError  # noqa: PLC0415
+
+    event = FakeGroupMessageEvent(message=message, original_message=message, raw_message=str(message))
+    with pytest.raises(MessageFormatError):
+        _read_bulk_aliases(event)
