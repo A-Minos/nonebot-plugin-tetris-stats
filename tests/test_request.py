@@ -70,7 +70,9 @@ def test_avatar_requests_do_not_share_the_api_rate_limit() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('error_type', ['ConnectError', 'ConnectTimeout', 'ReadTimeout', 'RemoteProtocolError', 'LocalProtocolError'])
+@pytest.mark.parametrize(
+    'error_type', ['ConnectError', 'ConnectTimeout', 'ReadTimeout', 'RemoteProtocolError', 'LocalProtocolError']
+)
 async def test_httpx_transport_errors_are_reported_by_kind(error_type: str) -> None:
     import httpx
     from yarl import URL
