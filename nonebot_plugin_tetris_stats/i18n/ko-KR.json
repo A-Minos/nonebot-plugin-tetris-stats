@@ -35,6 +35,7 @@
         "leaderboard": "리더보드 요청 오류:\n{detail}",
         "user_info": "사용자 정보 요청 오류:\n{detail}",
         "summaries": "사용자 요약 정보 요청 오류:\n{detail}",
+        "user_not_found": "TETR.IO 플레이어를 찾을 수 없습니다. 사용자 이름을 확인해 주세요.",
         "league_history": "리그 기록 요청 오류:\n{detail}",
         "records": "사용자 기록 요청 오류:\n{detail}"
       },

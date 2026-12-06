@@ -37,6 +37,7 @@
         "leaderboard": "Failed to fetch leaderboard data:\n{detail}",
         "user_info": "Failed to fetch user information:\n{detail}",
         "summaries": "Failed to fetch user summaries:\n{detail}",
+        "user_not_found": "TETR.IO player not found. Check the username and try again.",
         "league_history": "Failed to fetch league history:\n{detail}",
         "records": "Failed to fetch user records:\n{detail}"
       },

@@ -37,6 +37,7 @@
         "leaderboard": "排行榜请求错误：\n{detail}",
         "user_info": "用户信息请求错误：\n{detail}",
         "summaries": "用户摘要信息请求错误：\n{detail}",
+        "user_not_found": "未找到该 TETR.IO 玩家，请检查用户名。",
         "league_history": "段位历史记录请求错误：\n{detail}",
         "records": "用户记录请求错误：\n{detail}"
       },

@@ -47,6 +47,7 @@ class ErrorRequesterrorTetrIo:
     leaderboard: LangItem = LangItem('error', 'RequestError.TETR.IO.leaderboard')
     user_info: LangItem = LangItem('error', 'RequestError.TETR.IO.user_info')
     summaries: LangItem = LangItem('error', 'RequestError.TETR.IO.summaries')
+    user_not_found: LangItem = LangItem('error', 'RequestError.TETR.IO.user_not_found')
     league_history: LangItem = LangItem('error', 'RequestError.TETR.IO.league_history')
     records: LangItem = LangItem('error', 'RequestError.TETR.IO.records')
 

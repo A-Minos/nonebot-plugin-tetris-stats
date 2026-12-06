@@ -179,6 +179,11 @@
                   "description": "value of lang item type 'summaries'",
                   "type": "string"
                 },
+                "user_not_found": {
+                  "title": "user_not_found",
+                  "description": "value of lang item type 'user_not_found'",
+                  "type": "string"
+                },
                 "league_history": {
                   "title": "league_history",
                   "description": "value of lang item type 'league_history'",
