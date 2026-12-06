@@ -38,6 +38,66 @@
           "title": "empty",
           "description": "value of lang item type 'empty'",
           "type": "string"
+        },
+        "nominate_help": {
+          "title": "nominate_help",
+          "description": "value of lang item type 'nominate_help'",
+          "type": "string"
+        },
+        "pending_help": {
+          "title": "pending_help",
+          "description": "value of lang item type 'pending_help'",
+          "type": "string"
+        },
+        "approve_help": {
+          "title": "approve_help",
+          "description": "value of lang item type 'approve_help'",
+          "type": "string"
+        },
+        "reject_help": {
+          "title": "reject_help",
+          "description": "value of lang item type 'reject_help'",
+          "type": "string"
+        },
+        "nominate_exists": {
+          "title": "nominate_exists",
+          "description": "value of lang item type 'nominate_exists'",
+          "type": "string"
+        },
+        "nominate_pending": {
+          "title": "nominate_pending",
+          "description": "value of lang item type 'nominate_pending'",
+          "type": "string"
+        },
+        "nominated": {
+          "title": "nominated",
+          "description": "value of lang item type 'nominated'",
+          "type": "string"
+        },
+        "pending_empty": {
+          "title": "pending_empty",
+          "description": "value of lang item type 'pending_empty'",
+          "type": "string"
+        },
+        "approve_missing": {
+          "title": "approve_missing",
+          "description": "value of lang item type 'approve_missing'",
+          "type": "string"
+        },
+        "nomination_missing": {
+          "title": "nomination_missing",
+          "description": "value of lang item type 'nomination_missing'",
+          "type": "string"
+        },
+        "nomination_approved": {
+          "title": "nomination_approved",
+          "description": "value of lang item type 'nomination_approved'",
+          "type": "string"
+        },
+        "nomination_rejected": {
+          "title": "nomination_rejected",
+          "description": "value of lang item type 'nomination_rejected'",
+          "type": "string"
         }
       }
     },

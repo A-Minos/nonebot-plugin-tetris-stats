@@ -6,7 +6,19 @@
     "reserved_character": "エイリアスには ~ を含められません。",
     "saved": "{alias} を登録しました。",
     "removed": "{alias} を削除しました。",
-    "empty": "このプレイヤーには共有エイリアスがありません。"
+    "empty": "このプレイヤーには共有エイリアスがありません。",
+    "nominate_help": "TETR.IO のユーザー名または UID に共有エイリアスを提案します。",
+    "pending_help": "承認待ちの提案を古い順に最大 8 件表示します。",
+    "approve_help": "番号と正確なエイリアスを指定して提案を承認します。",
+    "reject_help": "番号を指定してエイリアスの提案を却下します。",
+    "nominate_exists": "このエイリアスは既に使用されています。",
+    "nominate_pending": "このエイリアスは既に承認待ちです。",
+    "nominated": "エイリアスの提案 #{id} を送信しました。",
+    "pending_empty": "承認待ちのエイリアスの提案はありません。",
+    "approve_missing": "指定した番号とエイリアスの両方に一致する提案はありません。",
+    "nomination_missing": "指定した番号の承認待ちの提案はありません。",
+    "nomination_approved": "エイリアスの提案 #{id} を承認しました。",
+    "nomination_rejected": "エイリアスの提案 #{id} を却下しました。"
   },
   "interaction": {
     "permission_denied": "このコマンドを実行する権限がありません",

@@ -38,19 +38,18 @@ async def resolve_player(who: str, bot: Bot) -> Player:
 PlayerDep: TypeAlias = Annotated[Player, Depends(resolve_player)]
 
 
-command.add(
+alias_command = Subcommand(
+    'alias',
     Subcommand(
-        'alias',
-        Subcommand(
-            'add',
-            Args(Arg('alias', str), Arg('account', get_player)),
-            help_text=Lang.command.tetrio.alias.add.description.cast(),
-        ),
-        Subcommand('remove', Args(Arg('alias', str)), help_text=Lang.command.tetrio.alias.remove.description.cast()),
-        Subcommand('list', Args(Arg('who', str)), help_text=Lang.command.tetrio.alias.list.description.cast()),
-        help_text=Lang.command.tetrio.alias.description.cast(),
+        'add',
+        Args(Arg('alias', str), Arg('account', get_player)),
+        help_text=Lang.command.tetrio.alias.add.description.cast(),
     ),
+    Subcommand('remove', Args(Arg('alias', str)), help_text=Lang.command.tetrio.alias.remove.description.cast()),
+    Subcommand('list', Args(Arg('who', str)), help_text=Lang.command.tetrio.alias.list.description.cast()),
+    help_text=Lang.command.tetrio.alias.description.cast(),
 )
+command.add(alias_command)
 
 alc.shortcut(
     r'(?i:io)\s*(?i:alias)',

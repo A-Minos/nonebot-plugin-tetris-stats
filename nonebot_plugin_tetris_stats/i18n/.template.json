@@ -9,7 +9,19 @@
         "reserved_character",
         "saved",
         "removed",
-        "empty"
+        "empty",
+        "nominate_help",
+        "pending_help",
+        "approve_help",
+        "reject_help",
+        "nominate_exists",
+        "nominate_pending",
+        "nominated",
+        "pending_empty",
+        "approve_missing",
+        "nomination_missing",
+        "nomination_approved",
+        "nomination_rejected"
       ]
     },
     {

@@ -11,6 +11,18 @@ class Alias:
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
     empty: LangItem = LangItem('alias', 'empty')
+    nominate_help: LangItem = LangItem('alias', 'nominate_help')
+    pending_help: LangItem = LangItem('alias', 'pending_help')
+    approve_help: LangItem = LangItem('alias', 'approve_help')
+    reject_help: LangItem = LangItem('alias', 'reject_help')
+    nominate_exists: LangItem = LangItem('alias', 'nominate_exists')
+    nominate_pending: LangItem = LangItem('alias', 'nominate_pending')
+    nominated: LangItem = LangItem('alias', 'nominated')
+    pending_empty: LangItem = LangItem('alias', 'pending_empty')
+    approve_missing: LangItem = LangItem('alias', 'approve_missing')
+    nomination_missing: LangItem = LangItem('alias', 'nomination_missing')
+    nomination_approved: LangItem = LangItem('alias', 'nomination_approved')
+    nomination_rejected: LangItem = LangItem('alias', 'nomination_rejected')
 
 
 class InteractionWrong:
