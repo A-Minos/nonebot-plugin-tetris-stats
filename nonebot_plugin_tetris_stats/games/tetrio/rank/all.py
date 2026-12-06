@@ -3,6 +3,8 @@ from nonebot_plugin_alconna import Option, Subcommand, UniMessage
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
+from nonebot_plugin_user import User
+from sqlalchemy import select
 
 from ....db import trigger
 from ....i18n import Lang
@@ -16,7 +18,7 @@ from ....utils.render.schemas.v2.tetrio.rank import Data as DataV2
 from ....utils.render.schemas.v2.tetrio.rank import ItemData as ItemDataV2
 from .. import assign
 from ..constant import GAME_TYPE
-from ..models import TETRIOLeagueStats
+from ..models import TETRIOLeagueStats, TETRIOUserConfig
 from ..typedefs import Template
 from . import command
 from .snapshot import get_latest_and_compare_snapshots
@@ -37,7 +39,7 @@ command.add(
 
 
 @assign('TETRIO.rank.all')
-async def _(event_session: Uninfo, template: Template | None = None):
+async def _(user: User, event_session: Uninfo, template: Template | None = None):
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -46,6 +48,10 @@ async def _(event_session: Uninfo, template: Template | None = None):
     ):
         async with get_session() as session:
             latest_data, compare_data = await get_latest_and_compare_snapshots(session)
+            if template is None:
+                template = await session.scalar(
+                    select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
+                )
 
         match template:
             case 'v1' | None:
