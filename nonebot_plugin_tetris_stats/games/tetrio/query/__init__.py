@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from arclet.alconna import Arg
 from nonebot_plugin_alconna import Args, At, Option, Subcommand
-from nonebot_plugin_alconna.uniseg import Image, UniMessage
+from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -67,15 +67,17 @@ alc.shortcut(
 add_block_handlers(assign('TETRIO.query'))
 
 
-async def make_query_result(player: Player, template: Template, compare_delta: timedelta) -> UniMessage[Image]:
-    if template == 'v1':
-        try:
-            return UniMessage.image(raw=await make_query_image_v1(player, compare_delta))
-        except FallbackError:
-            template = 'v2'
+async def make_query_result(player: Player, template: Template | None, compare_delta: timedelta) -> UniMessage:
     if template == 'v2':
         return UniMessage.image(raw=await make_query_image_v2(player))
-    return None
+
+    try:
+        return UniMessage.image(raw=await make_query_image_v1(player, compare_delta))
+    except FallbackError:
+        result = UniMessage.image(raw=await make_query_image_v2(player))
+        if template == 'v1':
+            result += UniMessage.i18n(Lang.interaction.warning.tetrio_v1_fallback)
+        return result
 
 
 @assign('TETRIO.query')
@@ -112,7 +114,7 @@ async def _(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        result = await make_query_result(player, template or 'v1', compare_delta)
+        result = await make_query_result(player, template, compare_delta)
         await (
             (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage()) + result
         ).finish()
@@ -143,4 +145,4 @@ async def _(
                     select(TETRIOUserConfig.query_template).where(TETRIOUserConfig.id == user.id)
                 )
             compare_delta = await resolve_compare_delta(TETRIOUserConfig, session, user.id, compare)
-        await (await make_query_result(player, template or 'v1', compare_delta)).finish()
+        await (await make_query_result(player, template, compare_delta)).finish()

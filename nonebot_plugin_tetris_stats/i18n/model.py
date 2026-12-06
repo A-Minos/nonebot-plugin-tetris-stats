@@ -19,6 +19,7 @@ class InteractionWrong:
 
 class InteractionWarning:
     unverified: LangItem = LangItem('interaction', 'warning.unverified')
+    tetrio_v1_fallback: LangItem = LangItem('interaction', 'warning.tetrio_v1_fallback')
 
 
 class Interaction:
