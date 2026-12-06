@@ -1,10 +1,12 @@
+from contextlib import suppress
 from typing import Annotated, TypeAlias
 
 from arclet.alconna import Arg
 from nonebot.adapters import Bot
+from nonebot.exception import ApiNotAvailable
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import UniMessage, message_reaction
+from nonebot_plugin_alconna.uniseg import CustomNode, Reference, SerializeFailed, UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -101,8 +103,21 @@ async def _(alias: str, event_session: Uninfo):
         await UniMessage(Lang.alias.removed(alias=alias)).finish()
 
 
+_FOLD_ALIAS_COUNT = 10
+_FOLD_ALIAS_CHARS = 500
+_FORWARD_ADAPTERS = {'OneBot V11', 'Milky'}
+
+
+def _folded_alias_list(alias_count: int, text: str, bot: Bot, *, is_group: bool) -> UniMessage | None:
+    if not is_group or bot.adapter.get_name() not in _FORWARD_ADAPTERS:
+        return None
+    if alias_count <= _FOLD_ALIAS_COUNT and len(text) <= _FOLD_ALIAS_CHARS:
+        return None
+    return UniMessage(Reference(nodes=[CustomNode(bot.self_id, 'Tetris Stats', UniMessage.text(text))]))
+
+
 @assign('TETRIO.alias.list')
-async def _(player: PlayerDep, event_session: Uninfo):
+async def _(bot: Bot, player: PlayerDep, event_session: Uninfo):
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -112,4 +127,10 @@ async def _(player: PlayerDep, event_session: Uninfo):
         uid = player.user_id or (await player.user).ID
         async with get_session() as session:
             aliases = (await session.scalars(select(TETRIOPlayerAlias.alias).where(TETRIOPlayerAlias.uid == uid))).all()
-        await UniMessage('\n'.join(aliases) if aliases else Lang.alias.empty()).finish()
+        if not aliases:
+            await UniMessage(Lang.alias.empty()).finish()
+        text = '\n'.join(aliases)
+        if (folded := _folded_alias_list(len(aliases), text, bot, is_group=event_session.scene.is_group)) is not None:
+            with suppress(ApiNotAvailable, SerializeFailed):
+                await folded.finish(fallback=False)
+        await UniMessage.text(text).finish()
