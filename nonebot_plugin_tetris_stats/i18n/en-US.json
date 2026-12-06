@@ -6,6 +6,9 @@
     "reserved_character": "Aliases cannot contain ~.",
     "saved": "Saved {alias}.",
     "removed": "Removed {alias}.",
+    "remove_many_format": "Usage: ioalias remove-many [\"first alias\", \"second alias\"] (JSON list, 1–100 entries; use \\n for a line break inside an alias).",
+    "remove_many_summary": "Removed {deleted}; not found: {missing}.",
+    "remove_many_missing": " Missing aliases: {aliases}",
     "empty": "This player has no shared aliases."
   },
   "interaction": {
@@ -134,6 +137,9 @@
         },
         "remove": {
           "description": "Remove a player alias"
+        },
+        "remove_many": {
+          "description": "Remove 1–100 exact aliases using a JSON array of strings"
         },
         "list": {
           "description": "List a player's shared aliases by alias, TETR.IO username, or UID; prefix with ~ to skip alias matching"

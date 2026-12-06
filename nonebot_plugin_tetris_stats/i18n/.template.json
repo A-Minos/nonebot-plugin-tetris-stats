@@ -9,6 +9,9 @@
         "reserved_character",
         "saved",
         "removed",
+        "remove_many_format",
+        "remove_many_summary",
+        "remove_many_missing",
         "empty"
       ]
     },
@@ -210,6 +213,12 @@
                 },
                 {
                   "subtype": "remove",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "remove_many",
                   "types": [
                     "description"
                   ]

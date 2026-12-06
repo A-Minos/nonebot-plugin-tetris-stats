@@ -6,6 +6,9 @@
     "reserved_character": "别名不能包含 ~。",
     "saved": "已保存 {alias}。",
     "removed": "已删除 {alias}。",
+    "remove_many_format": "用法：ioalias remove-many [\"别名一\", \"别名二\"]（JSON 数组，1–100 项；别名中的换行用 \\n 表示）。",
+    "remove_many_summary": "已删除 {deleted} 项，未找到 {missing} 项。",
+    "remove_many_missing": "未找到：{aliases}",
     "empty": "该玩家没有共用别名。"
   },
   "interaction": {
@@ -134,6 +137,9 @@
         },
         "remove": {
           "description": "删除玩家别名"
+        },
+        "remove_many": {
+          "description": "通过 JSON 字符串数组精确删除 1–100 个别名"
         },
         "list": {
           "description": "按别名、TETR.IO 用户名或 UID 列出玩家的共用别名；加 ~ 前缀可跳过别名"

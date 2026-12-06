@@ -216,6 +216,7 @@ def test_production_help_uses_each_supported_locale(locale: str, select_locale: 
     assert {child.name: child.description for child in alias_data.command.subcommands} == {  # noqa: S101
         'add': alias_lang.add.description(locale),
         'remove': alias_lang.remove.description(locale),
+        'remove-many': alias_lang.remove_many.description(locale),
         'list': alias_lang.list.description(locale),
     }
     if locale != 'en-US':

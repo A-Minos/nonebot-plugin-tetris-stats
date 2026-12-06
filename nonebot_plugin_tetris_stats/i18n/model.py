@@ -10,6 +10,9 @@ class Alias:
     reserved_character: LangItem = LangItem('alias', 'reserved_character')
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
+    remove_many_format: LangItem = LangItem('alias', 'remove_many_format')
+    remove_many_summary: LangItem = LangItem('alias', 'remove_many_summary')
+    remove_many_missing: LangItem = LangItem('alias', 'remove_many_missing')
     empty: LangItem = LangItem('alias', 'empty')
 
 
@@ -165,6 +168,10 @@ class CommandTetrioAliasRemove:
     description: LangItem = LangItem('command', 'tetrio.alias.remove.description')
 
 
+class CommandTetrioAliasRemoveMany:
+    description: LangItem = LangItem('command', 'tetrio.alias.remove_many.description')
+
+
 class CommandTetrioAliasList:
     description: LangItem = LangItem('command', 'tetrio.alias.list.description')
 
@@ -174,6 +181,7 @@ class CommandTetrioAlias:
     shortcut: LangItem = LangItem('command', 'tetrio.alias.shortcut')
     add = CommandTetrioAliasAdd
     remove = CommandTetrioAliasRemove
+    remove_many = CommandTetrioAliasRemoveMany
     list = CommandTetrioAliasList
 
 

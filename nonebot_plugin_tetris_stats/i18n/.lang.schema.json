@@ -34,6 +34,21 @@
           "description": "value of lang item type 'removed'",
           "type": "string"
         },
+        "remove_many_format": {
+          "title": "remove_many_format",
+          "description": "value of lang item type 'remove_many_format'",
+          "type": "string"
+        },
+        "remove_many_summary": {
+          "title": "remove_many_summary",
+          "description": "value of lang item type 'remove_many_summary'",
+          "type": "string"
+        },
+        "remove_many_missing": {
+          "title": "remove_many_missing",
+          "description": "value of lang item type 'remove_many_missing'",
+          "type": "string"
+        },
         "empty": {
           "title": "empty",
           "description": "value of lang item type 'empty'",
@@ -623,6 +638,19 @@
                 "remove": {
                   "title": "Remove",
                   "description": "Scope 'remove' of lang item",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "title": "description",
+                      "description": "value of lang item type 'description'",
+                      "type": "string"
+                    }
+                  }
+                },
+                "remove_many": {
+                  "title": "Remove_many",
+                  "description": "Scope 'remove_many' of lang item",
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
