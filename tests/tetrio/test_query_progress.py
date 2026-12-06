@@ -1,18 +1,18 @@
 # ruff: noqa: S101
 
-from asyncio import CancelledError, Event, get_running_loop, timeout, wait, wait_for
+from asyncio import Event, create_task, timeout, wait, wait_for
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from itertools import count
 from typing import TYPE_CHECKING, cast
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
 
 import pytest
 from nonebot import get_adapter, get_driver
 from nonebot.adapters import satori
 from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment
 from nonebot.adapters.satori.config import ClientInfo
-from nonebot.adapters.satori.event import PrivateMessageCreatedEvent
+from nonebot.adapters.satori.event import PrivateMessageCreatedEvent, PublicMessageCreatedEvent
 from nonebot.adapters.satori.models import ChannelType, LoginOnline, MessageObject, User
 from nonebot.compat import type_validate_python
 from nonebot.message import handle_event
@@ -29,6 +29,7 @@ pytestmark = [pytest.mark.asyncio(loop_scope='session'), pytest.mark.usefixtures
 
 _MESSAGE_IDS = count(27001)
 _ALIAS_UID = '123456789abcdef012345678'
+_HOURGLASS = '9203'
 
 
 @dataclass
@@ -143,16 +144,24 @@ async def test_query_reacts_to_the_original_message_and_sends_one_reply(
     expected_reply = Message(account if command == 'ioalias list' else MessageSegment.image(account.encode()))
     assert result.replies == [expected_reply]
 
-    expected = ('269', '307', '478') if alias_match else ('307', '478')
-    assert sorted(result.reactions) == [(result.message_id, face, True) for face in expected]
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        *([(result.message_id, '269', True)] if alias_match else []),
+        (result.message_id, _HOURGLASS, False),
+    ]
 
 
 @pytest.mark.parametrize(
-    ('platform', 'expected_faces'),
-    [('chronocat', ('269', '307', '478')), ('discord', ())],
+    ('platform', 'channel_type', 'expected_faces'),
+    [
+        ('chronocat', ChannelType.DIRECT, ('269', '307', '478')),
+        ('chronocat', ChannelType.TEXT, ('269', _HOURGLASS, f'-{_HOURGLASS}')),
+        ('discord', ChannelType.DIRECT, ()),
+        ('discord', ChannelType.TEXT, ()),
+    ],
 )
 async def test_satori_reactions_follow_the_underlying_platform(
-    monkeypatch: pytest.MonkeyPatch, platform: str, expected_faces: tuple[str, ...]
+    monkeypatch: pytest.MonkeyPatch, platform: str, channel_type: ChannelType, expected_faces: tuple[str, ...]
 ) -> None:
     from nonebot_plugin_orm import get_session  # noqa: PLC0415
 
@@ -165,12 +174,14 @@ async def test_satori_reactions_follow_the_underlying_platform(
     login = LoginOnline(sn=0, adapter='satori', platform=platform, user=User(id='1'))
     bot = satori.Bot(get_adapter(satori.Adapter), '1', login, ClientInfo(port=5140), [])
     event = type_validate_python(
-        PrivateMessageCreatedEvent,
+        PrivateMessageCreatedEvent if channel_type is ChannelType.DIRECT else PublicMessageCreatedEvent,
         {
             'type': 'message-created',
             'timestamp': 0,
             'login': login,
-            'channel': {'id': platform, 'type': ChannelType.DIRECT},
+            'channel': {'id': platform, 'type': channel_type},
+            'guild': {'id': '12345'} if channel_type is ChannelType.TEXT else None,
+            'member': {'user': {'id': '31001'}} if channel_type is ChannelType.TEXT else None,
             'user': {'id': '31001'},
             'message': {'id': str(next(_MESSAGE_IDS)), 'content': 'ioalias list platformalias'},
         },
@@ -179,9 +190,10 @@ async def test_satori_reactions_follow_the_underlying_platform(
     replies: list[str] = []
 
     async def call_api(_bot: satori.Bot, api: str, **data: object) -> object:
-        if api == 'reaction_create':
+        if api in ('reaction_create', 'reaction_delete'):
             assert data['message_id'] == event.message.id
-            reactions.append(cast('str', data['emoji_id']))
+            emoji_id = cast('str', data['emoji_id'])
+            reactions.append(f'-{emoji_id}' if api == 'reaction_delete' else emoji_id)
             return None
         if api == 'message_create':
             content = cast('str', data['content'])
@@ -194,7 +206,7 @@ async def test_satori_reactions_follow_the_underlying_platform(
         await handle_event(bot, event)
 
     assert replies == ['platformalias']
-    assert tuple(sorted(reactions)) == expected_faces
+    assert sorted(reactions) == sorted(expected_faces)
 
 
 @pytest.mark.parametrize('private', [False, True])
@@ -229,11 +241,18 @@ async def test_alias_reacts_while_query_is_running_even_if_it_fails(
         await wait_for(result.run('iostats failingqueryalias --template v2', private=private), 2)
 
     assert result.replies == [Message(error)]
-    assert sorted(result.reactions) == [
-        (result.message_id, '269', True),
-        (result.message_id, '307', True),
-        (result.message_id, '479', True),
-    ]
+    if private:
+        assert sorted(result.reactions) == [
+            (result.message_id, '269', True),
+            (result.message_id, '307', True),
+            (result.message_id, '479', True),
+        ]
+    else:
+        assert result.reactions == [
+            (result.message_id, _HOURGLASS, True),
+            (result.message_id, '269', True),
+            (result.message_id, _HOURGLASS, False),
+        ]
 
 
 async def test_alias_reaction_error_stops_query(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -256,60 +275,73 @@ async def test_alias_reaction_error_stops_query(monkeypatch: pytest.MonkeyPatch)
         await result.run('iostats reactionerror --template v2')
 
     assert result.replies == []
-    assert sorted(result.reactions) == [
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
         (result.message_id, '269', True),
-        (result.message_id, '307', True),
-        (result.message_id, '479', True),
+        (result.message_id, _HOURGLASS, False),
     ]
 
 
-async def test_slow_query_cancels_in_flight_busy_reaction_on_completion(monkeypatch: pytest.MonkeyPatch) -> None:
-    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
-    from nonebot_plugin_tetris_stats.utils.exception import RequestError  # noqa: PLC0415
-
-    received = Event()
-    busy = Event()
-    release = Event()
-    busy_cancelled = Event()
-    failed = Event()
-    error = '查询失败'
+async def test_query_replies_without_waiting_for_pending_reaction_add(monkeypatch: pytest.MonkeyPatch) -> None:
+    add_started = Event()
+    allow_add_to_finish = Event()
     async with group_query(monkeypatch) as result:
 
         async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
-            if not add:
-                return
-            if face == '307':
-                received.set()
-                await release.wait()
-            elif face == '373':
-                busy.set()
-                try:
-                    await release.wait()
-                except CancelledError:
-                    busy_cancelled.set()
-                    raise
-            elif face == '479':
-                failed.set()
+            if face == _HOURGLASS and add:
+                add_started.set()
+                await allow_add_to_finish.wait()
 
-        async def render(_player: 'Player') -> bytes:
-            await wait_for(busy.wait(), 3)
-            raise RequestError(error)
+        result.on_reaction = reaction
+        running = create_task(result.run('iostats plainplayer --template v2'))
+        try:
+            await wait_for(add_started.wait(), 2)
+            await wait_for(running, 2)
+            assert result.replies == [Message(MessageSegment.image(b'plainplayer'))]
+            assert result.reactions == [(result.message_id, _HOURGLASS, True)]
+        finally:
+            allow_add_to_finish.set()
+
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        (result.message_id, _HOURGLASS, False),
+    ]
+
+
+async def test_hourglass_stays_on_original_until_slow_query_finishes(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio import query  # noqa: PLC0415
+
+    render_started = Event()
+    allow_render = Event()
+    added = Event()
+
+    async def render(_player: 'Player') -> bytes:
+        render_started.set()
+        await allow_render.wait()
+        return b'result'
+
+    async with group_query(monkeypatch) as result:
+
+        async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
+            if face == _HOURGLASS and add:
+                added.set()
 
         result.on_reaction = reaction
         monkeypatch.setattr(query, 'make_query_image_v2', render)
+        running = create_task(result.run('iostats plainplayer --template v2'))
         try:
-            await result.run('iostats plainplayer --template v2')
-            assert result.replies == [Message(error)]
-            await failed.wait()
-            assert received.is_set()
-            await wait_for(busy_cancelled.wait(), 1)
+            await wait_for(render_started.wait(), 2)
+            await wait_for(added.wait(), 2)
+            assert not result.replies
+            assert result.reactions == [(result.message_id, _HOURGLASS, True)]
         finally:
-            release.set()
+            allow_render.set()
+        await wait_for(running, 2)
 
-    assert sorted(result.reactions) == [
-        (result.message_id, '307', True),
-        (result.message_id, '373', True),
-        (result.message_id, '479', True),
+    assert result.replies == [Message(MessageSegment.image(b'result'))]
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        (result.message_id, _HOURGLASS, False),
     ]
 
 
@@ -325,7 +357,7 @@ async def test_slow_query_cancels_in_flight_busy_reaction_on_completion(monkeypa
         ('ioalias list ~未登记', '用户名/ID不合法', 0),
     ],
 )
-async def test_failed_query_leaves_failure_reaction(
+async def test_failed_group_query_removes_hourglass(
     monkeypatch: pytest.MonkeyPatch, command: str, error: str, recorded: int
 ) -> None:
     from nonebot_plugin_orm import get_session  # noqa: PLC0415
@@ -342,20 +374,20 @@ async def test_failed_query_leaves_failure_reaction(
     assert result.replies == [Message(error)]
     async with get_session() as session:
         assert (await session.execute(count_triggers)).scalar_one() == before + recorded
-    assert sorted(result.reactions) == [
-        (result.message_id, '307', True),
-        (result.message_id, '479', True),
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        (result.message_id, _HOURGLASS, False),
     ]
 
 
-async def test_failed_send_leaves_failure_reaction(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_failed_send_removes_hourglass(monkeypatch: pytest.MonkeyPatch) -> None:
     async with group_query(monkeypatch) as result:
         result.send_error = RuntimeError('bridge failed to send')
         await result.run('iorecord40l plainplayer')
     assert result.replies == []
-    assert sorted(result.reactions) == [
-        (result.message_id, '307', True),
-        (result.message_id, '479', True),
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        (result.message_id, _HOURGLASS, False),
     ]
 
 
@@ -368,7 +400,7 @@ async def test_failed_send_leaves_failure_reaction(monkeypatch: pytest.MonkeyPat
         ('ioalias list plainplayer', 'alias.list'),
     ],
 )
-async def test_denied_group_query_reacts_with_failure(
+async def test_denied_group_query_removes_hourglass(
     monkeypatch: pytest.MonkeyPatch, command: str, permission: str
 ) -> None:
     from arclet.cithun import Permission  # type: ignore[import-untyped]  # noqa: PLC0415
@@ -383,36 +415,31 @@ async def test_denied_group_query_reacts_with_failure(
     async with group_query(monkeypatch) as result:
         await result.run(command, user_id=user_id)
     assert result.replies == [Message('你没有执行此命令的权限')]
-    assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, '479', True)]
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        (result.message_id, _HOURGLASS, False),
+    ]
 
 
-async def test_pending_permission_replies_even_if_busy_reaction_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    from nonebot_plugin_permission import system  # noqa: PLC0415
-
-    busy = Event()
-    busy_failed = Event()
-    busy_error = RuntimeError('bridge unavailable')
-    exception_handler = Mock(side_effect=lambda _: busy_failed.set())
-    monkeypatch.setattr(get_running_loop(), 'call_exception_handler', exception_handler)
-
-    async def deny_after_busy(*_: object, **__: object) -> bool:
-        await wait_for(busy.wait(), 3)
-        return False
-
-    async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
-        if face == '373' and add:
-            busy.set()
-            raise busy_error
-
-    monkeypatch.setattr(system, 'has_permission', deny_after_busy)
+@pytest.mark.parametrize('fail_on_add', [True, False])
+async def test_group_query_reply_survives_progress_bridge_failure(
+    monkeypatch: pytest.MonkeyPatch, *, fail_on_add: bool
+) -> None:
     async with group_query(monkeypatch) as result:
+
+        async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
+            if face == _HOURGLASS and add is fail_on_add:
+                message = 'bridge unavailable'
+                raise RuntimeError(message)
+
         result.on_reaction = reaction
         await result.run('iostats plainplayer --template v2')
-        await busy_failed.wait()
-    assert result.replies == [Message('你没有执行此命令的权限')]
-    exception_handler.assert_called_once()
-    assert exception_handler.call_args.args[0]['exception'] is busy_error
-    assert sorted(result.reactions) == [(result.message_id, face, True) for face in ('307', '373', '479')]
+
+    assert result.replies == [Message(MessageSegment.image(b'plainplayer'))]
+    assert result.reactions == [
+        (result.message_id, _HOURGLASS, True),
+        *([] if fail_on_add else [(result.message_id, _HOURGLASS, False)]),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -476,3 +503,31 @@ async def test_unrelated_matcher_does_not_react(monkeypatch: pytest.MonkeyPatch)
         await result.run('其他命令')
     assert result.replies == [Message('其他命令的回复')]
     assert result.reactions == []
+
+
+async def test_milky_hourglass_uses_emoji_reaction_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from nonebot.adapters import Event as AdapterEvent  # noqa: PLC0415
+
+    from nonebot_plugin_tetris_stats import reactions  # noqa: PLC0415
+
+    call_api = AsyncMock()
+    bot = cast('Bot', SimpleNamespace(type='Milky', call_api=call_api))
+    event = cast('AdapterEvent', object())
+    monkeypatch.setattr(reactions, 'get_target', lambda *_: SimpleNamespace(id='12345'))
+    monkeypatch.setattr(reactions, 'get_message_id', lambda *_: '321@group:12345')
+
+    await reactions._set_query_progress(bot, event)  # noqa: SLF001
+    await reactions._set_query_progress(bot, event, delete=True)  # noqa: SLF001
+
+    assert [call.kwargs for call in call_api.await_args_list] == [
+        {
+            'group_id': 12345,
+            'message_seq': 321,
+            'reaction': _HOURGLASS,
+            'reaction_type': 'emoji',
+            'is_add': is_add,
+        }
+        for is_add in (True, False)
+    ]
