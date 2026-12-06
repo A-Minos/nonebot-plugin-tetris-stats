@@ -76,7 +76,7 @@ async def make_query_result(player: Player, template: Template | None, compare_d
     except FallbackError:
         result = UniMessage.image(raw=await make_query_image_v2(player))
         if template == 'v1':
-            result += UniMessage.i18n(Lang.interaction.warning.tetrio_v1_fallback)
+            return result + UniMessage.i18n(Lang.interaction.warning.tetrio_v1_fallback)
         return result
 
 
