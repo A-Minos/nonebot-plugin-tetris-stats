@@ -22,6 +22,7 @@ class LeagueListQuery:
     max_tr: float | None = None
     min_tr: float | None = None
     limit: int = 25
+    uids: frozenset[str] | None = None
     country: str | None = None
 
 
@@ -96,7 +97,8 @@ async def query_league_list(session: AsyncSession, query: LeagueListQuery) -> li
     entries = [
         entry
         for entry in snapshot_entries
-        if (query.max_tr is None or entry.tr <= query.max_tr)
+        if (query.uids is None or entry.id in query.uids)
+        and (query.max_tr is None or entry.tr <= query.max_tr)
         and (query.min_tr is None or entry.tr >= query.min_tr)
         and (country is None or entry.country == country)
     ]

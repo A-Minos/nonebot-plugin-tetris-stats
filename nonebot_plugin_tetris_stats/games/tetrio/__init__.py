@@ -28,6 +28,7 @@ from . import (  # noqa: E402
     alias,
     bind,
     config,
+    groups,
     list,  # noqa: A004
     mask,
     query,
@@ -45,6 +46,7 @@ __all__ = [
     'assign',
     'bind',
     'config',
+    'groups',
     'list',
     'mask',
     'query',

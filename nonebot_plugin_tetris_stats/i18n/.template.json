@@ -2,6 +2,34 @@
   "$schema": ".template.schema.json",
   "scopes": [
     {
+      "scope": "player_group",
+      "types": [
+        "help",
+        "list_help",
+        "show_help",
+        "page_help",
+        "shortcut",
+        "create_help",
+        "delete_help",
+        "add_help",
+        "remove_help",
+        "invalid_name",
+        "not_found",
+        "exists",
+        "created",
+        "deleted",
+        "empty",
+        "no_groups",
+        "member_exists",
+        "member_not_found",
+        "member_added",
+        "member_removed",
+        "missing_entries",
+        "roster",
+        "page_out_of_range"
+      ]
+    },
+    {
       "scope": "alias",
       "types": [
         "not_found",

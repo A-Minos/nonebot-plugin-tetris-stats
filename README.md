@@ -97,3 +97,10 @@ pip install nonebot-plugin-tetris-stats
    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=A-Minos/nonebot-plugin-tetris-stats&type=Date" />
  </picture>
 </a>
+
+### TETR.IO 玩家分组
+
+- `iogroup list` 列出本实例的分组；`iogroup show "中国国家队"` 查看分组的 TR 榜。每页 25 人，可用 `--page 2` 翻页。榜单使用最新联赛快照，并标出有排名记录的人数与成员总数；未进入快照的成员列在有排名的成员后面，以 UID 显示。
+- `iogroup create "中国国家队"` / `iogroup delete "中国国家队"` 创建或删除分组。
+- `iogroup add "中国国家队" <用户名或UID>` / `iogroup remove "中国国家队" <用户名或UID>` 管理成员。按 UID 保存，改名不影响成员关系。
+- 分组由同一机器人实例的会话共享。组名区分大小写，包含空格时加双引号。管理命令默认关闭，可分别授权 `tetris.TETRIO.group.create`、`tetris.TETRIO.group.delete`、`tetris.TETRIO.group.add`、`tetris.TETRIO.group.remove`。

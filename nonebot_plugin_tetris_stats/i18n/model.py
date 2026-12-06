@@ -4,6 +4,32 @@
 from tarina.lang.model import LangItem, LangModel
 
 
+class PlayerGroup:
+    help: LangItem = LangItem('player_group', 'help')
+    list_help: LangItem = LangItem('player_group', 'list_help')
+    show_help: LangItem = LangItem('player_group', 'show_help')
+    page_help: LangItem = LangItem('player_group', 'page_help')
+    shortcut: LangItem = LangItem('player_group', 'shortcut')
+    create_help: LangItem = LangItem('player_group', 'create_help')
+    delete_help: LangItem = LangItem('player_group', 'delete_help')
+    add_help: LangItem = LangItem('player_group', 'add_help')
+    remove_help: LangItem = LangItem('player_group', 'remove_help')
+    invalid_name: LangItem = LangItem('player_group', 'invalid_name')
+    not_found: LangItem = LangItem('player_group', 'not_found')
+    exists: LangItem = LangItem('player_group', 'exists')
+    created: LangItem = LangItem('player_group', 'created')
+    deleted: LangItem = LangItem('player_group', 'deleted')
+    empty: LangItem = LangItem('player_group', 'empty')
+    no_groups: LangItem = LangItem('player_group', 'no_groups')
+    member_exists: LangItem = LangItem('player_group', 'member_exists')
+    member_not_found: LangItem = LangItem('player_group', 'member_not_found')
+    member_added: LangItem = LangItem('player_group', 'member_added')
+    member_removed: LangItem = LangItem('player_group', 'member_removed')
+    missing_entries: LangItem = LangItem('player_group', 'missing_entries')
+    roster: LangItem = LangItem('player_group', 'roster')
+    page_out_of_range: LangItem = LangItem('player_group', 'page_out_of_range')
+
+
 class Alias:
     not_found: LangItem = LangItem('alias', 'not_found')
     conflict: LangItem = LangItem('alias', 'conflict')
@@ -665,6 +691,7 @@ class Command:
 
 
 class Lang(LangModel):
+    player_group = PlayerGroup
     alias = Alias
     interaction = Interaction
     error = Error
