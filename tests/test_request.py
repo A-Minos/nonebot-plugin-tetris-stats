@@ -70,7 +70,7 @@ def test_avatar_requests_do_not_share_the_api_rate_limit() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('error_type', ['ConnectError', 'ConnectTimeout', 'ReadTimeout', 'RemoteProtocolError'])
+@pytest.mark.parametrize('error_type', ['ConnectError', 'ConnectTimeout', 'ReadTimeout', 'RemoteProtocolError', 'LocalProtocolError'])
 async def test_httpx_transport_errors_are_reported_by_kind(error_type: str) -> None:
     import httpx
     from yarl import URL
@@ -91,8 +91,8 @@ async def test_httpx_transport_errors_are_reported_by_kind(error_type: str) -> N
             await request.request(URL('https://example.com'))
 
     assert error.value.__cause__ is original  # noqa: S101
-    if error_type == 'RemoteProtocolError':
-        assert error.value.render('en-US') == "Request error\nRemoteProtocolError('')"  # noqa: S101
+    if error_type == 'LocalProtocolError':
+        assert error.value.render('en-US') == "Request error\nLocalProtocolError('')"  # noqa: S101
     else:
         assert error.value.render('zh-CN') == '暂时连不上数据源，请稍后重试。'  # noqa: RUF001, S101
         assert error.value.render('en-US') == 'Could not reach the data source. Please try again later.'  # noqa: S101
