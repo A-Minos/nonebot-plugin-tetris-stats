@@ -10,6 +10,8 @@ class Alias:
     reserved_character: LangItem = LangItem('alias', 'reserved_character')
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
+    remove_many_format: LangItem = LangItem('alias', 'remove_many_format')
+    remove_many_summary: LangItem = LangItem('alias', 'remove_many_summary')
     empty: LangItem = LangItem('alias', 'empty')
 
 

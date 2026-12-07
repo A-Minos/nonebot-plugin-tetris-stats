@@ -34,6 +34,16 @@
           "description": "value of lang item type 'removed'",
           "type": "string"
         },
+        "remove_many_format": {
+          "title": "remove_many_format",
+          "description": "value of lang item type 'remove_many_format'",
+          "type": "string"
+        },
+        "remove_many_summary": {
+          "title": "remove_many_summary",
+          "description": "value of lang item type 'remove_many_summary'",
+          "type": "string"
+        },
         "empty": {
           "title": "empty",
           "description": "value of lang item type 'empty'",

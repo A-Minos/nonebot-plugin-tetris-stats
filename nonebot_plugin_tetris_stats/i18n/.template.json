@@ -9,6 +9,8 @@
         "reserved_character",
         "saved",
         "removed",
+        "remove_many_format",
+        "remove_many_summary",
         "empty"
       ]
     },
