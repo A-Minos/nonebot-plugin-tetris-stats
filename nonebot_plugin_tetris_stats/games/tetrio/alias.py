@@ -1,8 +1,8 @@
-from json import JSONDecodeError, dumps, loads
-from re import compile as re_compile
+from json import dumps
+from shlex import split
 from typing import Annotated, TypeAlias
 
-from arclet.alconna import AllParam, Arg
+from arclet.alconna import Arg, MultiVar
 from nonebot.adapters import Bot, Event
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
@@ -52,7 +52,7 @@ command.add(
         Subcommand('remove', Args(Arg('alias', str)), help_text=Lang.command.tetrio.alias.remove.description.cast()),
         Subcommand(
             'remove-many',
-            Args(Arg('json', AllParam)),
+            Args(Arg('aliases', MultiVar(str, '+'))),
             help_text=Lang.command.tetrio.alias.remove_many.description.cast(),
         ),
         Subcommand('list', Args(Arg('who', str)), help_text=Lang.command.tetrio.alias.list.description.cast()),
@@ -109,37 +109,31 @@ async def _(alias: str, event_session: Uninfo):
         await UniMessage(Lang.alias.removed(alias=alias)).finish()
 
 
-_BULK_REMOVE = re_compile(
-    r'(?i)\s*/?(?:io\s*alias|(?:tstats|tetris-stats)\s+(?:tetr\.?io|io)\s+alias)\s+remove-many\s+'
-)
 _MAX_BATCH = 100
 _MAX_MISSING_PREVIEWS = 5
 _MAX_PREVIEW_LENGTH = 32
 
 
-def _read_bulk_aliases(event: Event) -> list[str]:
+def _validate_bulk_aliases(event: Event, aliases: tuple[str, ...]) -> None:
+    # MultiVar supplies the values. Reject malformed quoting or ambiguous
+    # tokens rather than letting a destructive command delete a different alias.
     message = event.get_message()
     if not all(segment.is_text() for segment in message):
         raise MessageFormatError(Lang.alias.remove_many_format)
-    # Read the original text, not the parser tokens: the latter can remove
-    # quotes, fold whitespace, and split a multi-line alias.
-    original = message.extract_plain_text()
-    match = _BULK_REMOVE.match(original)
-    if match is None:
-        raise MessageFormatError(Lang.alias.remove_many_format)
     try:
-        values = loads(original[match.end() :])
-        if (
-            not isinstance(values, list)
-            or not 1 <= len(values) <= _MAX_BATCH
-            or not all(isinstance(value, str) and value and '\x00' not in value for value in values)
-        ):
-            raise MessageFormatError(Lang.alias.remove_many_format)
-        for value in values:
-            value.encode('utf-8')
-    except (JSONDecodeError, UnicodeEncodeError, RecursionError) as error:
+        tokens = split(message.extract_plain_text())
+        start = tokens.index('remove-many') + 1
+        for alias in aliases:
+            alias.encode('utf-8')
+    except ValueError as error:
         raise MessageFormatError(Lang.alias.remove_many_format) from error
-    return list(dict.fromkeys(values))
+
+    if (
+        not 1 <= len(aliases) <= _MAX_BATCH
+        or tuple(tokens[start:]) != aliases
+        or not all(alias and '\x00' not in alias for alias in aliases)
+    ):
+        raise MessageFormatError(Lang.alias.remove_many_format)
 
 
 def _missing_preview(alias: str) -> str:
@@ -150,8 +144,9 @@ def _missing_preview(alias: str) -> str:
 @alc.assign(
     'TETRIO.alias.remove-many', parameterless=command_permission('TETRIO', 'alias.remove', default_available=False)
 )
-async def _(event: Event, event_session: Uninfo):
-    aliases = _read_bulk_aliases(event)
+async def _(aliases: tuple[str, ...], event: Event, event_session: Uninfo):
+    _validate_bulk_aliases(event, aliases)
+    unique_aliases = tuple(dict.fromkeys(aliases))
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -162,12 +157,12 @@ async def _(event: Event, event_session: Uninfo):
             deleted = set(
                 await session.scalars(
                     delete(TETRIOPlayerAlias)
-                    .where(TETRIOPlayerAlias.alias.in_(aliases))
+                    .where(TETRIOPlayerAlias.alias.in_(unique_aliases))
                     .returning(TETRIOPlayerAlias.alias)
                 )
             )
             await session.commit()
-        missing = [alias for alias in aliases if alias not in deleted]
+        missing = [alias for alias in unique_aliases if alias not in deleted]
         summary = Lang.alias.remove_many_summary(deleted=len(deleted), missing=len(missing))
         if missing:
             previews = ', '.join(_missing_preview(alias) for alias in missing[:_MAX_MISSING_PREVIEWS])
