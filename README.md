@@ -79,6 +79,7 @@ pip install nonebot-plugin-tetris-stats
 
 - 参考 NoneBot2 文档 [加载插件](https://nonebot.dev/docs/tutorial/create-plugin#%E5%8A%A0%E8%BD%BD%E6%8F%92%E4%BB%B6)
 - 发送 `更新模板` 可安装最新截图模板。连续截图时，浏览器会在同一页面切换成绩数据，等本次图表就绪后再截图。旧模板仍按原方式加载。
+- 截图使用 Playwright Chromium，默认以 2× 分辨率发送 WebP（质量 92）。需要无损图片或消息平台要求 PNG 时，在 `.env` 设置 `TETRIS__SCREENSHOT_FORMAT=png`。`TETRIS__SCREENSHOT_QUALITY` 控制截图倍率；单边超过 16383 像素的长图自动保留为 PNG。
 
 ## 🎉 鸣谢
 

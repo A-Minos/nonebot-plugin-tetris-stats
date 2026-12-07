@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from jinja2 import Environment, FileSystemLoader
 from nonebot.compat import PYDANTIC_V2
+from nonebot_plugin_alconna import Image, UniMessage
 
 from ..host import get_self_netloc, host_content
 from ..screenshot import screenshot
@@ -55,4 +56,9 @@ async def render_image(data: Base) -> bytes:
         )
 
 
-__all__ = ['pre_render', 'render', 'render_image']
+def screenshot_message(raw: bytes) -> UniMessage[Image]:
+    image_format = 'png' if raw.startswith(b'\x89PNG\r\n\x1a\n') else 'webp'
+    return UniMessage.image(raw=raw, mimetype=f'image/{image_format}', name=f'tetris-stats.{image_format}')
+
+
+__all__ = ['pre_render', 'render', 'render_image', 'screenshot_message']

@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from nonebot import get_driver, get_plugin_config
 from nonebot_plugin_localstore import get_plugin_cache_dir, get_plugin_data_dir
@@ -25,6 +26,7 @@ class Dev(BaseModel):
 class ScopedConfig(BaseModel):
     request_timeout: float = 30.0
     screenshot_quality: float = 2
+    screenshot_format: Literal['webp', 'png'] = 'webp'
     screenshot_pool_size: int = 2
     proxy: Proxy = Field(default_factory=Proxy)
     dev: Dev = Field(default_factory=Dev)

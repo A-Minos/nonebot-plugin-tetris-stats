@@ -13,7 +13,7 @@ from ...db import query_bind_info, remove_bind, trigger
 from ...i18n import Lang
 from ...utils.image import get_avatar
 from ...utils.lang import get_lang
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.schemas.base import People
 from ...utils.render.schemas.bind import Bind
 from . import assign
@@ -43,8 +43,8 @@ async def _(
             return
         player = Player(user_name=bind.game_account, trust=True)
         user = await player.user
-        await UniMessage.image(
-            raw=await render_image(
+        await screenshot_message(
+            await render_image(
                 Bind(
                     platform='TOP',
                     type='unbind',

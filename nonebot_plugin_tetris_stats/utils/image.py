@@ -11,6 +11,8 @@ from .request import Request
 
 request = Request(config.tetris.proxy.main)
 
+_WEBP_MAX_DIMENSION = 16_383
+
 
 @overload
 async def get_avatar(user: User, scheme: Literal['Data URI'], default: str | None) -> str:
@@ -65,4 +67,14 @@ def img_to_png(image: bytes) -> bytes:
     result = BytesIO()
     with Image.open(BytesIO(image)) as img:
         img.save(result, 'PNG')
+    return result.getvalue()
+
+
+def compress_screenshot(image: bytes) -> bytes:
+    result = BytesIO()
+    with Image.open(BytesIO(image)) as img:
+        # 超长榜单保留原始 PNG 和配置的截图倍率。
+        if max(img.size) > _WEBP_MAX_DIMENSION:
+            return image
+        img.save(result, 'WEBP', quality=92, method=0, exact=True)
     return result.getvalue()
