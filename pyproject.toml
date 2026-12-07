@@ -5,6 +5,7 @@ name = "nonebot-plugin-tetris-stats"
 version = "1.17.0"
 description = "一款基于 NoneBot2 的用于查询 Tetris 相关游戏数据的插件"
 readme = "README.md"
+license-files = ["LICENSE"]
 authors = [{ name = "shoucandanghehe", email = "wallfjjd@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = [
@@ -50,8 +51,8 @@ Repository = "https://github.com/A-Minos/nonebot-plugin-tetris-stats"
 Issues = "https://github.com/A-Minos/nonebot-plugin-tetris-stats/issues"
 
 [build-system]
-requires = ["hatchling>=1.33.0"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
@@ -85,6 +86,10 @@ release = ["bump-my-version>=1.8.7"]
 
 [tool.uv]
 default-groups = ["dev", "typecheck"]
+
+[tool.uv.build-backend]
+module-root = ""
+source-include = [".python-version", "img/logo.svg", "tests/**", "uv.lock"]
 
 [tool.ruff]
 line-length = 120
