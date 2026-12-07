@@ -218,12 +218,6 @@
                   ]
                 },
                 {
-                  "subtype": "remove_many",
-                  "types": [
-                    "description"
-                  ]
-                },
-                {
                   "subtype": "list",
                   "types": [
                     "description"

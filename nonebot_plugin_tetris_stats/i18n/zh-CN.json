@@ -6,7 +6,7 @@
     "reserved_character": "别名不能包含 ~。",
     "saved": "已保存 {alias}。",
     "removed": "已删除 {alias}。",
-    "remove_many_format": "用法：ioalias remove-many 别名一 \"带空格的别名\"（1–100 项；解析不明确时不会删除）。",
+    "remove_many_format": "用法：ioalias remove 别名一 \"带空格的别名\"（1–100 项；解析不明确时不会删除）。",
     "remove_many_summary": "已删除 {deleted} 项，未找到 {missing} 项。",
     "remove_many_missing": "未找到：{aliases}",
     "empty": "该玩家没有共用别名。"
@@ -136,10 +136,7 @@
           "description": "用 TETR.IO 用户名或 UID 保存玩家别名"
         },
         "remove": {
-          "description": "删除玩家别名"
-        },
-        "remove_many": {
-          "description": "按照完整别名批量删除 1–100 项，含空格时加引号"
+          "description": "删除 1–100 个玩家别名，含空格时加引号"
         },
         "list": {
           "description": "按别名、TETR.IO 用户名或 UID 列出玩家的共用别名；加 ~ 前缀可跳过别名"

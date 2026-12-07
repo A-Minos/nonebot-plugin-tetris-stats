@@ -648,19 +648,6 @@
                     }
                   }
                 },
-                "remove_many": {
-                  "title": "Remove_many",
-                  "description": "Scope 'remove_many' of lang item",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "description": {
-                      "title": "description",
-                      "description": "value of lang item type 'description'",
-                      "type": "string"
-                    }
-                  }
-                },
                 "list": {
                   "title": "List",
                   "description": "Scope 'list' of lang item",

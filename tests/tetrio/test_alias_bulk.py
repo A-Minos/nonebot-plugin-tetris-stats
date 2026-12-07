@@ -4,10 +4,8 @@ from shlex import quote
 from typing import TYPE_CHECKING
 
 import pytest
-from nonebot.adapters.onebot.v11 import Message, MessageSegment
 from sqlalchemy import select
 
-from tests.fake_event import FakeGroupMessageEvent
 from tests.tetrio import test_alias
 from tests.tetrio.test_alias import UID
 
@@ -20,7 +18,7 @@ command_sender = test_alias.command_sender
 pytestmark = pytest.mark.asyncio(loop_scope='session')
 
 
-@pytest.mark.parametrize('command', ['ioalias remove-many', 'tstats TETR.IO alias remove-many'])
+@pytest.mark.parametrize('command', ['ioalias remove', 'tstats TETR.IO alias remove'])
 async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     command_sender: 'Sender', command: str
 ) -> None:
@@ -60,7 +58,7 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
         '" 某 人🙂 " "某 人🙂"',
         '"某 人🙂" ' + ' '.join(['extra'] * 100),
     ]:
-        assert (await command_sender(manager, f'{command} {raw}')).startswith('用法：ioalias remove-many')
+        assert (await command_sender(manager, f'{command} {raw}')).startswith('用法：ioalias remove')
         assert set(targets) | set(keep) <= await active_aliases()
 
     reply = await command_sender(manager, f'{command} {payload}')
@@ -72,6 +70,8 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
 
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '已删除 两 个空格。'
     assert '两 个空格' not in await active_aliases()
+    assert await command_sender(manager, 'ioalias remove "两 个空格"') == '没有名为 两 个空格 的共用别名。'
+    assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 项，未找到 0 项。'
 
     extras = [f'extra-{n}' for n in range(7)]
     missing = await command_sender(manager, f'{command} {" ".join(extras)}')
@@ -79,17 +79,21 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
 
 
 @pytest.mark.parametrize(
-    'message',
+    ('raw', 'mention'),
     [
-        Message('ioalias list "不应该删除"'),
-        Message('ioalias remove-many "不应该删除"') + MessageSegment.at(78),
-        Message('ioalias remove-many " 某 人🙂 " "不应该删除"'),
+        ('ioalias list "不应该删除"', False),
+        ('ioalias remove "不应该删除"', True),
+        ('ioalias remove " 某 人🙂 " "不应该删除"', False),
     ],
 )
-async def test_bulk_parser_rejects_wrong_prefix_and_non_text(message: Message) -> None:
+async def test_bulk_parser_rejects_wrong_prefix_and_non_text(raw: str, *, mention: bool) -> None:
+    from nonebot_plugin_alconna.uniseg import UniMessage  # noqa: PLC0415
+
     from nonebot_plugin_tetris_stats.games.tetrio.alias import _validate_bulk_aliases  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.utils.exception import MessageFormatError  # noqa: PLC0415
 
-    event = FakeGroupMessageEvent(message=message, original_message=message, raw_message=str(message))
+    message = UniMessage(raw)
+    if mention:
+        message.at('78')
     with pytest.raises(MessageFormatError):
-        _validate_bulk_aliases(event, ('不应该删除',))
+        _validate_bulk_aliases(message, ('不应该删除',))

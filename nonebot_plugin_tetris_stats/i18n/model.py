@@ -168,10 +168,6 @@ class CommandTetrioAliasRemove:
     description: LangItem = LangItem('command', 'tetrio.alias.remove.description')
 
 
-class CommandTetrioAliasRemoveMany:
-    description: LangItem = LangItem('command', 'tetrio.alias.remove_many.description')
-
-
 class CommandTetrioAliasList:
     description: LangItem = LangItem('command', 'tetrio.alias.list.description')
 
@@ -181,7 +177,6 @@ class CommandTetrioAlias:
     shortcut: LangItem = LangItem('command', 'tetrio.alias.shortcut')
     add = CommandTetrioAliasAdd
     remove = CommandTetrioAliasRemove
-    remove_many = CommandTetrioAliasRemoveMany
     list = CommandTetrioAliasList
 
 
