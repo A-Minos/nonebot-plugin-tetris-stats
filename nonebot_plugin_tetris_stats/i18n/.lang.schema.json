@@ -44,11 +44,6 @@
           "description": "value of lang item type 'remove_many_summary'",
           "type": "string"
         },
-        "remove_many_missing": {
-          "title": "remove_many_missing",
-          "description": "value of lang item type 'remove_many_missing'",
-          "type": "string"
-        },
         "empty": {
           "title": "empty",
           "description": "value of lang item type 'empty'",

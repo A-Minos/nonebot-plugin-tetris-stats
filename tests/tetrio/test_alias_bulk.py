@@ -56,14 +56,11 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
         '"某 人🙂" "unclosed',
         '"某 人🙂" ""',
         '" 某 人🙂 " "某 人🙂"',
-        '"某 人🙂" ' + ' '.join(['extra'] * 100),
     ]:
         assert (await command_sender(manager, f'{command} {raw}')).startswith('用法：ioalias remove')
         assert set(targets) | set(keep) <= await active_aliases()
 
-    reply = await command_sender(manager, f'{command} {payload}')
-    assert reply.startswith('已删除 4 项，未找到 1 项。未找到：')
-    assert '…' in reply and absent not in reply
+    assert await command_sender(manager, f'{command} {payload}') == '已删除 4 项，未找到 1 项。'
     actual = await active_aliases()
     assert not set(targets) & actual
     assert set(keep) <= actual
@@ -73,9 +70,13 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '没有名为 两 个空格 的共用别名。'
     assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 项，未找到 0 项。'
 
-    extras = [f'extra-{n}' for n in range(7)]
-    missing = await command_sender(manager, f'{command} {" ".join(extras)}')
-    assert missing == '已删除 0 项，未找到 7 项。未找到："extra-0", "extra-1", "extra-2", "extra-3", "extra-4", …'
+    extras = [f'extra-{n}' for n in range(101)]
+    async with get_session() as session:
+        await session.merge(TETRIOPlayerAlias(alias='batch-target', uid=UID))
+        await session.commit()
+    large_batch = ' '.join(['batch-target', *extras])
+    assert await command_sender(manager, f'{command} {large_batch}') == '已删除 1 项，未找到 101 项。'
+    assert 'batch-target' not in await active_aliases()
 
 
 @pytest.mark.parametrize(

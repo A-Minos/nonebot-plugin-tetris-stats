@@ -6,9 +6,8 @@
     "reserved_character": "Aliases cannot contain ~.",
     "saved": "Saved {alias}.",
     "removed": "Removed {alias}.",
-    "remove_many_format": "Usage: ioalias remove first \"alias with spaces\" (1–100 aliases; ambiguous input is not deleted).",
+    "remove_many_format": "Usage: ioalias remove first \"alias with spaces\" (ambiguous input is not deleted).",
     "remove_many_summary": "Removed {deleted}; not found: {missing}.",
-    "remove_many_missing": " Missing aliases: {aliases}",
     "empty": "This player has no shared aliases."
   },
   "interaction": {
@@ -136,7 +135,7 @@
           "description": "Save a player alias using a TETR.IO username or UID"
         },
         "remove": {
-          "description": "Remove 1–100 exact player aliases; quote aliases containing spaces"
+          "description": "Remove player aliases by exact match; quote aliases containing spaces"
         },
         "list": {
           "description": "List a player's shared aliases by alias, TETR.IO username, or UID; prefix with ~ to skip alias matching"

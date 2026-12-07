@@ -1,4 +1,3 @@
-from json import dumps
 from shlex import split
 from typing import Annotated, TypeAlias
 
@@ -90,11 +89,6 @@ async def _(alias: str, account: Player, event_session: Uninfo):
         await UniMessage(Lang.alias.saved(alias=alias)).finish()
 
 
-_MAX_BATCH = 100
-_MAX_MISSING_PREVIEWS = 5
-_MAX_PREVIEW_LENGTH = 32
-
-
 def _validate_bulk_aliases(message: UniMessage, aliases: tuple[str, ...]) -> None:
     # MultiVar supplies the values. Reject malformed quoting or ambiguous
     # tokens rather than letting a destructive command delete a different alias.
@@ -108,17 +102,8 @@ def _validate_bulk_aliases(message: UniMessage, aliases: tuple[str, ...]) -> Non
     except ValueError as error:
         raise MessageFormatError(Lang.alias.remove_many_format) from error
 
-    if (
-        not 1 <= len(aliases) <= _MAX_BATCH
-        or tuple(tokens[start:]) != aliases
-        or not all(alias and '\x00' not in alias for alias in aliases)
-    ):
+    if not aliases or tuple(tokens[start:]) != aliases or not all(alias and '\x00' not in alias for alias in aliases):
         raise MessageFormatError(Lang.alias.remove_many_format)
-
-
-def _missing_preview(alias: str) -> str:
-    clipped = alias[:_MAX_PREVIEW_LENGTH]
-    return dumps(clipped + ('…' if alias != clipped else ''), ensure_ascii=False)
 
 
 @assign('TETRIO.alias.remove', default_available=False)
@@ -145,14 +130,9 @@ async def _(aliases: tuple[str, ...], message: UniMsg, event_session: Uninfo):
             if alias not in deleted:
                 raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await UniMessage(Lang.alias.removed(alias=alias)).finish()
-        missing = [alias for alias in unique_aliases if alias not in deleted]
-        summary = Lang.alias.remove_many_summary(deleted=len(deleted), missing=len(missing))
-        if missing:
-            previews = ', '.join(_missing_preview(alias) for alias in missing[:_MAX_MISSING_PREVIEWS])
-            if len(missing) > _MAX_MISSING_PREVIEWS:
-                previews += ', …'
-            summary += Lang.alias.remove_many_missing(aliases=previews)
-        await UniMessage(summary).finish()
+        await UniMessage(
+            Lang.alias.remove_many_summary(deleted=len(deleted), missing=len(unique_aliases) - len(deleted))
+        ).finish()
 
 
 @assign('TETRIO.alias.list')

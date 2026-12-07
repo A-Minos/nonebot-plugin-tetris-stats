@@ -11,7 +11,6 @@
         "removed",
         "remove_many_format",
         "remove_many_summary",
-        "remove_many_missing",
         "empty"
       ]
     },
