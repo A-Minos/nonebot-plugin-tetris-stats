@@ -6,6 +6,6 @@
     "endOfLine": "lf"
   },
   "devDependencies": {
-    "prettier": "^3.3.3"
+    "prettier": "^3.10.2"
   }
 }

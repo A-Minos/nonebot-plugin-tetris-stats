@@ -9,7 +9,7 @@ importers:
   .:
     devDependencies:
       prettier:
-        specifier: ^3.3.3
+        specifier: ^3.10.2
         version: 3.10.2
 
 packages:
