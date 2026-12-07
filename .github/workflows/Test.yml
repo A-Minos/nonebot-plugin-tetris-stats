@@ -37,7 +37,13 @@ jobs:
           uv python pin ${{ env.PYTHON_VERSION }}
           uv sync --group test
 
+      - name: Install Chromium for the screenshot regression
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+        run: uv run playwright install --with-deps --only-shell chromium
+
       - name: Run tests
+        env:
+          TETRIS_TEST_CHROMIUM: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11' && '1' || '0' }}
         run: uv run pytest --cov=nonebot_plugin_tetris_stats --cov-report xml
 
       - name: Upload coverage to Codecov

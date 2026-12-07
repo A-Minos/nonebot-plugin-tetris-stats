@@ -4,7 +4,6 @@ from secrets import choice
 
 from arclet.alconna import Arg, ArgFlag
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import QryItrface, Uninfo
 from nonebot_plugin_uninfo import User as UninfoUser
@@ -18,7 +17,7 @@ from ...i18n import Lang
 from ...utils.host import get_self_netloc
 from ...utils.image import get_avatar
 from ...utils.lang import get_lang
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.schemas.base import Avatar, People, TETRIOPeople
 from ...utils.render.schemas.bind import Bind
 from . import alc, assign, command, get_player
@@ -71,8 +70,8 @@ try:
                     verify=verify,
                 )
             if bind_status in (BindStatus.SUCCESS, BindStatus.UPDATE):
-                await UniMessage.image(
-                    raw=await make_bind_image(
+                await screenshot_message(
+                    await make_bind_image(
                         player=account,
                         event_session=event_session,
                         interface=interface,
@@ -100,8 +99,8 @@ async def _(nb_user: User, account: Player, event_session: Uninfo, interface: Qr
                 game_account=user.unique_identifier,
             )
         if bind_status in (BindStatus.SUCCESS, BindStatus.UPDATE):
-            await UniMessage.image(
-                raw=await make_bind_image(
+            await screenshot_message(
+                await make_bind_image(
                     player=account,
                     event_session=event_session,
                     interface=interface,

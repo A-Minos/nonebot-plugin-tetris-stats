@@ -1,8 +1,11 @@
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import cache
 from hashlib import sha256
 from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path as FilePath
-from typing import TYPE_CHECKING, Annotated, ClassVar, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from aiofiles import open as aopen
 from fastapi import BackgroundTasks, FastAPI, Path, status
@@ -38,35 +41,27 @@ resource_request = Request(config.tetris.proxy.tetrio or config.tetris.proxy.mai
 NOT_FOUND = HTMLResponse('404 Not Found', status_code=status.HTTP_404_NOT_FOUND)
 
 
-class HostPage:
-    """把渲染用的 HTML 挂在进程里, 交给浏览器按 hash 取
+_content: dict[str, Response] = {}
+_references: Counter[str] = Counter()
 
-    同一份数据可能被并发渲染多次, 用引用计数保证最后一个退出时才删
-    """
 
-    pages: ClassVar[dict[str, str]] = {}
-    _refs: ClassVar[dict[str, int]] = {}
-
-    def __init__(self, page: str) -> None:
-        self.page_hash = sha256(page.encode()).hexdigest()
-        self.pages[self.page_hash] = page
-        self._refs[self.page_hash] = self._refs.get(self.page_hash, 0) + 1
-
-    async def __aenter__(self) -> str:
-        return self.page_hash
-
-    if not config.tetris.dev.enabled:
-
-        async def __aexit__(self, exc_type, exc, tb) -> None:  # noqa: ANN001
-            remaining = self._refs.pop(self.page_hash, 1) - 1
-            if remaining > 0:
-                self._refs[self.page_hash] = remaining
-                return
-            self.pages.pop(self.page_hash, None)
-    else:
-
-        async def __aexit__(self, exc_type, exc, tb) -> None:  # noqa: ANN001
-            pass
+@contextmanager
+def host_content(content: str, extension: Literal['html', 'json']) -> Iterator[str]:
+    body = content.encode()
+    digest = sha256(body).hexdigest()
+    name = f'{digest}.{extension}'
+    media_type = 'application/json' if extension == 'json' else 'text/html'
+    _content[name] = Response(body, media_type=media_type)
+    _references[name] += 1
+    try:
+        yield digest
+    finally:
+        # 最后一张截图完成后释放内容。开发模式保留内容供浏览器预览。
+        _references[name] -= 1
+        if not _references[name]:
+            del _references[name]
+            if not config.tetris.dev.enabled:
+                del _content[name]
 
 
 @driver.on_startup
@@ -79,11 +74,20 @@ def _():
     logger.success('assets mounted')
 
 
+@app.get('/host/render.html')
+def render_shell() -> Response:
+    path = TEMPLATES_DIR / 'render.html'
+    return FileResponse(path) if path.is_file() else NOT_FOUND
+
+
+@app.get('/host/data/{digest}.json')
+def render_data(digest: str) -> Response:
+    return _content.get(f'{digest}.json', NOT_FOUND)
+
+
 @app.get('/host/{page_hash}.html', status_code=status.HTTP_200_OK)
-def _(page_hash: str) -> HTMLResponse:
-    if page_hash in HostPage.pages:
-        return HTMLResponse(HostPage.pages[page_hash])
-    return NOT_FOUND
+def _(page_hash: str) -> Response:
+    return _content.get(f'{page_hash}.html', NOT_FOUND)
 
 
 @app.get('/host/resource/tetrio/{resource_type}/{user_id}', status_code=status.HTTP_200_OK)

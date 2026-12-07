@@ -2,10 +2,12 @@
 
 import json
 from collections.abc import Callable, Iterator
+from io import BytesIO
 from typing import TYPE_CHECKING
 
 import pytest
 from arclet.alconna import Alconna, Args, CommandMeta, Option, Subcommand, command_manager, output_manager
+from PIL import Image
 from tarina.lang import lang  # type: ignore[import-untyped]
 
 if TYPE_CHECKING:
@@ -403,23 +405,32 @@ def test_option_help_shows_owning_subcommand(select_locale: Callable[[str], obje
     assert {shortcut.label for shortcut in data.command.shortcuts} == {'iorecordblitz', 'iorecord40l'}  # noqa: S101
 
 
-async def test_help_output_becomes_image(alc: Alconna, monkeypatch: pytest.MonkeyPatch) -> None:
-    from nonebot_plugin_alconna.uniseg import Image  # noqa: PLC0415
+@pytest.mark.parametrize(
+    ('image_format', 'mime', 'filename'),
+    [('webp', 'image/webp', 'tetris-stats.webp'), ('png', 'image/png', 'tetris-stats.png')],
+)
+async def test_help_output_becomes_image(
+    alc: Alconna, monkeypatch: pytest.MonkeyPatch, image_format: str, mime: str, filename: str
+) -> None:
+    from nonebot.adapters.satori import MessageSegment  # noqa: PLC0415
 
     from nonebot_plugin_tetris_stats.utils import help as help_module  # noqa: PLC0415
+
+    buf = BytesIO()
+    Image.new('RGB', (1, 1)).save(buf, image_format.upper())
+    raw = buf.getvalue()
 
     async def render(data: 'HelpData') -> bytes:
         assert data.breadcrumb == ['tstats', 'TETR.IO', 'query']  # noqa: S101
         assert data.command.description == 'query account'  # noqa: S101
-        return b'help-image'
+        return raw
 
     monkeypatch.setattr(help_module, 'render_image', render)
     content = _capture(alc, 'tstats io query --help')
     message = await help_module.HelpImageExtension().output_converter('help', content)
 
-    assert len(message) == 1  # noqa: S101
-    assert isinstance(message[0], Image)  # noqa: S101
-    assert message[0].raw == b'help-image'  # noqa: S101
+    exported = await message.export(adapter='Satori', fallback=False)
+    assert exported == [MessageSegment.image(raw=raw, mime=mime, name=filename)]  # noqa: S101
 
 
 async def test_non_help_output_keeps_text_fallback() -> None:

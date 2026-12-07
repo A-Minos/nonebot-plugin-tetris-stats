@@ -1,14 +1,15 @@
 import sys
-from collections.abc import Callable, Coroutine
+from asyncio import Lock
+from contextlib import AsyncExitStack
 from os import environ
 from platform import system
 from re import sub
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from nonebot import get_driver
 from nonebot.log import logger
 from playwright.__main__ import main
-from playwright.async_api import Browser, BrowserContext, async_playwright
+from playwright.async_api import Browser, BrowserContext, Playwright, async_playwright
 
 from ..config.config import config
 
@@ -30,8 +31,11 @@ async def _():
 class BrowserManager:
     """浏览器管理类"""
 
-    _browser: Browser | None = None
-    _contexts: ClassVar[dict[str, BrowserContext]] = {}
+    _playwright: ClassVar[Playwright | None] = None
+    _firefox: ClassVar[Browser | None] = None
+    _screenshot_context: ClassVar[BrowserContext | None] = None
+    _resources = AsyncExitStack()
+    _launch_lock = Lock()
 
     @classmethod
     async def init_playwright(cls) -> None:
@@ -40,19 +44,21 @@ class BrowserManager:
             raise ImportError(msg)
         logger.info('开始 安装/更新 playwright 浏览器')
         environ['PLAYWRIGHT_DOWNLOAD_HOST'] = 'https://npmmirror.com/mirrors/playwright/'
-        if cls._call_playwright(['', 'install', 'firefox']):
+        browsers = ['', 'install', 'chromium', 'firefox']
+        if cls._call_playwright(browsers):
             logger.success('安装/更新 playwright 浏览器成功')
         else:
             logger.warning('playwright 浏览器 安装/更新 失败, 尝试使用原始仓库下载')
             del environ['PLAYWRIGHT_DOWNLOAD_HOST']
-            if cls._call_playwright(['', 'install', 'firefox']):
+            if cls._call_playwright(browsers):
                 logger.success('安装/更新 playwright 浏览器成功')
             else:
                 logger.error('安装/更新 playwright 浏览器失败')
         try:
-            await cls._start_browser()
-        except BaseException as e:  # 不知道会有什么异常, 交给用户解决
-            msg = 'playwright 启动失败, 请尝试在命令行运行 playwright install-deps firefox, 如果仍然启动失败, 请参考上面的报错👆'
+            await cls.get_screenshot_context()
+        except BaseException as e:
+            await cls.close_browser()
+            msg = 'playwright 启动失败, 请检查上面的报错或运行 playwright install-deps chromium firefox'
             raise ImportError(msg) from e
         else:
             logger.success('playwright 启动成功')
@@ -74,44 +80,39 @@ class BrowserManager:
         return True
 
     @classmethod
-    async def _start_browser(cls) -> Browser:
-        """启动浏览器实例"""
-        playwright = await async_playwright().start()
-        cls._browser = await playwright.firefox.launch(
-            headless=not config.tetris.dev.enabled,
-            firefox_user_prefs={
-                'network.http.max-persistent-connections-per-server': 64,
-            },
-        )
-        return cls._browser
+    async def _get_playwright(cls) -> Playwright:
+        if cls._playwright is None:
+            cls._playwright = await cls._resources.enter_async_context(async_playwright())
+        return cls._playwright
 
     @classmethod
     async def get_browser(cls) -> Browser:
-        """获取浏览器实例"""
-        return cls._browser or await cls._start_browser()
+        """数据请求沿用独立的 Firefox 实例。"""
+        async with cls._launch_lock:
+            if cls._firefox is None:
+                playwright = await cls._get_playwright()
+                cls._firefox = await playwright.firefox.launch(
+                    headless=not config.tetris.dev.enabled,
+                    firefox_user_prefs={'network.http.max-persistent-connections-per-server': 64},
+                )
+                cls._resources.push_async_callback(cls._firefox.close)
+            return cls._firefox
 
     @classmethod
-    async def get_context(
-        cls, context_id: str = 'default', factory: Callable[[], Coroutine[Any, Any, BrowserContext]] | None = None
-    ) -> BrowserContext:
-        """获取浏览器上下文"""
-        context = cls._contexts.get(context_id)
-        if context is None:
-            context = await (factory or (await cls.get_browser()).new_context)()
-            cls._contexts[context_id] = context
-        return context
-
-    @classmethod
-    async def del_context(cls, context_id: str) -> None:
-        """删除浏览器上下文"""
-        if context_id in cls._contexts:
-            await cls._contexts[context_id].close()
-            del cls._contexts[context_id]
+    async def get_screenshot_context(cls) -> BrowserContext:
+        async with cls._launch_lock:
+            if cls._screenshot_context is None:
+                playwright = await cls._get_playwright()
+                browser = await playwright.chromium.launch(headless=not config.tetris.dev.enabled)
+                cls._resources.push_async_callback(browser.close)
+                cls._screenshot_context = await browser.new_context(
+                    device_scale_factor=config.tetris.screenshot_quality
+                )
+            return cls._screenshot_context
 
     @classmethod
     async def close_browser(cls) -> None:
-        """关闭浏览器实例"""
-        for i in cls._contexts.values():
-            await i.close()
-        if isinstance(cls._browser, Browser):
-            await cls._browser.close()
+        await cls._resources.aclose()
+        cls._playwright = None
+        cls._firefox = None
+        cls._screenshot_context = None
