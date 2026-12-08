@@ -82,8 +82,8 @@ pip install nonebot-plugin-tetris-stats
 ### 验证 TETR.IO 账号归属
 
 1. 在 TETR.IO 中关联你的 Discord 账号。
-2. 用同一个 Discord 账号向机器人发送 `iobind <TETR.IO 用户名>`。
-3. 用 `ioverify` 验证已有绑定。机器人会核对 TETR.IO 资料里关联的 Discord ID 与实际发指令的账号。
+2. 用同一个 Discord 账号向机器人发送 `iobind <TETR.IO 用户名>`。绑定时会自动核对两边的 Discord ID。
+3. 如果是已有的未验证绑定，用 `ioverify` 重新核对。
 
 这两条是游戏账号绑定命令，不要和跨平台账号绑定命令混用。目前游戏账号的归属验证只支持 Discord；在 QQ 可以绑定用于查分，但未验证的绑定会在按 QQ 成员查询时标明。
 
