@@ -1,21 +1,14 @@
 from collections.abc import Iterable
-from contextvars import ContextVar
 from itertools import takewhile
-from re import IGNORECASE
-from re import compile as re_compile
 from typing import Self
 
 from arclet.alconna import Alconna, Subcommand, TextFormatter, command_manager
 from arclet.alconna.typing import InnerShortcutArgs
-from nonebot.adapters import Bot, Event
 from nonebot.compat import PYDANTIC_V2, type_validate_json
 from nonebot_plugin_alconna import Extension, UniMessage
 from nonebot_plugin_alconna.extension import OutputType
-from nonebot_plugin_alconna.uniseg import At, Text
-from tarina import split_once
 from typing_extensions import override
 
-from ..i18n import Lang
 from .lang import get_lang
 from .render import render_image
 from .render.schemas.help import HelpCommand, HelpData, HelpShortcut
@@ -77,17 +70,6 @@ class StructuredHelpFormatter(TextFormatter):
         return data.model_dump_json(by_alias=True) if PYDANTIC_V2 else data.json(by_alias=True)
 
 
-_ALIAS_LIST_COMMAND = re_compile(
-    r'^/?(?:io\s*alias|(?:tstats|tetris-stats)\s+(?:tetr\.io|tetrio|io)\s+alias)\s+(?:list|alist|lsit)(?:\s|$)',
-    flags=IGNORECASE,
-)
-_ALIAS_ADD_COMMAND = re_compile(
-    r'^/?(?:io\s*alias|(?:tstats|tetris-stats)\s+(?:tetr\.io|tetrio|io)\s+alias)\s+add\s+',
-    flags=IGNORECASE,
-)
-_alias_usage = ContextVar[str | None]('_alias_usage', default=None)
-
-
 class HelpImageExtension(Extension):
     @property
     @override
@@ -100,31 +82,7 @@ class HelpImageExtension(Extension):
         return 'tetris-stats:help-image'
 
     @override
-    async def receive_wrapper(self, bot: Bot, event: Event, command: Alconna, receive: UniMessage) -> UniMessage:
-        _alias_usage.set(None)
-        if _ALIAS_LIST_COMMAND.match(event.get_plaintext().lstrip()):
-            _alias_usage.set('list')
-        elif (
-            len(receive) > 1
-            and isinstance(receive[0], Text)
-            and isinstance(receive[1], At)
-            and receive[1].flag == 'user'
-            and all(isinstance(segment, Text) and not segment.text.strip() for segment in receive[2:])
-            and (match := _ALIAS_ADD_COMMAND.match(receive[0].text.lstrip()))
-        ):
-            alias, rest = split_once(receive[0].text.lstrip()[match.end() :], ' ')
-            if alias and not rest:
-                _alias_usage.set('add')
-        return receive
-
-    @override
     async def output_converter(self, output_type: OutputType, content: str) -> UniMessage:
-        if output_type == 'error':
-            match _alias_usage.get():
-                case 'list':
-                    return UniMessage.text(Lang.alias.list_usage())
-                case 'add':
-                    return UniMessage.text(Lang.alias.add_account_usage())
         if output_type != 'help':
             return UniMessage()
 

@@ -440,12 +440,14 @@ async def test_alias_for_unranked_player_stays_out_of_rank_index(
     assert [mapping.uid_id for mapping in maps] == [uid_ids[UID], uid_ids[OTHER_UID]]
 
 
-@pytest.mark.parametrize(
-    'command',
-    ['ioalias list', 'ioalias list name testuser', 'ioalias alist testuser', 'tstats TETR.IO alias list name testuser'],
-)
-async def test_alias_list_bad_syntax_has_usage(command_sender: 'Sender', command: str) -> None:
+@pytest.mark.parametrize('command', ['ioalias list', 'tstats TETR.IO alias list'])
+async def test_alias_list_missing_account_has_usage(command_sender: 'Sender', command: str) -> None:
     assert await command_sender(21801, command) == '用法：ioalias list <TETR.IO 用户名或别名>'  # noqa: RUF001
+
+
+@pytest.mark.parametrize('command', ['ioalias list name testuser', 'ioalias alist testuser'])
+async def test_alias_list_other_parse_errors_use_alconna(command_sender: 'Sender', command: str) -> None:
+    assert '匹配失败' in await command_sender(21801, command)
 
 
 @pytest.mark.parametrize('prefix', ['ioalias add nickname ', 'tstats TETR.IO alias add "two words" '])
