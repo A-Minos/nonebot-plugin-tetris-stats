@@ -6,7 +6,19 @@
     "reserved_character": "Aliases cannot contain ~.",
     "saved": "Saved {alias}.",
     "removed": "Removed {alias}.",
-    "empty": "This player has no shared aliases."
+    "empty": "This player has no shared aliases.",
+    "nominate_help": "Nominate an exact alias for a TETR.IO username or UID.",
+    "pending_help": "Show the oldest pending alias nominations (up to 8).",
+    "approve_help": "Approve by nomination number and the exact alias.",
+    "reject_help": "Reject an alias nomination by number.",
+    "nominate_exists": "This alias is already in use.",
+    "nominate_pending": "This exact alias is already pending review.",
+    "nominated": "Alias nomination #{id} submitted.",
+    "pending_empty": "No pending alias nominations.",
+    "approve_missing": "No pending nomination matches both this number and exact alias.",
+    "nomination_missing": "No pending nomination with this number.",
+    "nomination_approved": "Alias nomination #{id} approved.",
+    "nomination_rejected": "Alias nomination #{id} rejected."
   },
   "interaction": {
     "permission_denied": "You do not have permission to execute this command.",

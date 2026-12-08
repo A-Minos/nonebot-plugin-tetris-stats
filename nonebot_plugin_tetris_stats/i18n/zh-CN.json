@@ -6,7 +6,19 @@
     "reserved_character": "别名不能包含 ~。",
     "saved": "已保存 {alias}。",
     "removed": "已删除 {alias}。",
-    "empty": "该玩家没有共用别名。"
+    "empty": "该玩家没有共用别名。",
+    "nominate_help": "为 TETR.IO 用户名或 UID 提名别名。",
+    "pending_help": "查看最早的待审别名提名（最多 8 条）。",
+    "approve_help": "按编号和完整别名批准提名。",
+    "reject_help": "按编号驳回别名提名。",
+    "nominate_exists": "这个别名已经在用。",
+    "nominate_pending": "这个别名已有待审提名。",
+    "nominated": "已提交别名提名 #{id}。",
+    "pending_empty": "没有待审的别名提名。",
+    "approve_missing": "没有编号和完整别名均匹配的待审提名。",
+    "nomination_missing": "没有这个编号的待审提名。",
+    "nomination_approved": "已批准别名提名 #{id}。",
+    "nomination_rejected": "已驳回别名提名 #{id}。"
   },
   "interaction": {
     "permission_denied": "你没有执行此命令的权限",

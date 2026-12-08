@@ -6,7 +6,19 @@
     "reserved_character": "Los alias no pueden contener el signo ~.",
     "saved": "Se guardó {alias}.",
     "removed": "Se eliminó {alias}.",
-    "empty": "Este jugador no tiene alias compartidos."
+    "empty": "Este jugador no tiene alias compartidos.",
+    "nominate_help": "Propón un alias para un nombre de usuario o UID de TETR.IO.",
+    "pending_help": "Muestra hasta 8 propuestas de alias pendientes, de la más antigua a la más reciente.",
+    "approve_help": "Aprueba una propuesta indicando su número y el alias exacto.",
+    "reject_help": "Rechaza una propuesta de alias por su número.",
+    "nominate_exists": "Este alias ya está en uso.",
+    "nominate_pending": "Ya hay una propuesta pendiente para este alias exacto.",
+    "nominated": "Se envió la propuesta de alias #{id}.",
+    "pending_empty": "No hay propuestas de alias pendientes.",
+    "approve_missing": "No hay ninguna propuesta pendiente con ese número y ese alias exacto.",
+    "nomination_missing": "No hay ninguna propuesta pendiente con ese número.",
+    "nomination_approved": "Se aprobó la propuesta de alias #{id}.",
+    "nomination_rejected": "Se rechazó la propuesta de alias #{id}."
   },
   "interaction": {
     "permission_denied": "No tienes permiso para ejecutar este comando",
