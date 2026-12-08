@@ -1,6 +1,7 @@
 name: Code Coverage
 
 on:
+  merge_group:
   push:
     branches:
       - "main"
