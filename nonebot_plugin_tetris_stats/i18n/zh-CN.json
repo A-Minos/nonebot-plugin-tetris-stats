@@ -6,7 +6,7 @@
     "reserved_character": "别名不能包含 ~。",
     "add_account_usage": "请填写 TETR.IO 用户名或 UID，不要 @ 群成员。用法：ioalias add <别名> <TETR.IO 用户名或 UID>",
     "list_usage": "用法：ioalias list <TETR.IO 用户名或别名>",
-    "saved": "已保存 {alias}。",
+    "saved": "已保存别名。",
     "removed": "已删除 {alias}。",
     "empty": "该玩家没有共用别名。"
   },

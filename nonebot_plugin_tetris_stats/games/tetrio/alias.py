@@ -92,11 +92,7 @@ async def _(alias: str, account: Player, event_session: Uninfo):
                     raise
                 if selected.uid != uid:
                     raise AliasConflictError(Lang.alias.conflict, alias=alias) from error
-        preview = alias
-        if len(alias) > 64:  # noqa: PLR2004
-            lines = alias[:63].splitlines()
-            preview = (lines[0] if lines else '') + '…'
-        await UniMessage(Lang.alias.saved(alias=preview)).finish()
+        await UniMessage(Lang.alias.saved()).finish()
 
 
 @assign('TETRIO.alias.remove', default_available=False)

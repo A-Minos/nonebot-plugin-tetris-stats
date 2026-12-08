@@ -19,7 +19,7 @@ pytestmark = pytest.mark.asyncio(loop_scope='session')
 OTHER_UID = '00123456789abcdef0123456'
 
 
-async def test_add_long_alias_previews_without_truncating_storage(
+async def test_add_long_alias_omits_alias_from_receipt_without_truncating_storage(
     command_sender: 'Sender', tetrio_http: 'Responses'
 ) -> None:
     from nonebot_plugin_orm import get_session  # noqa: PLC0415
@@ -30,7 +30,7 @@ async def test_add_long_alias_previews_without_truncating_storage(
     tetrio_http['/api/users/longaliasplayer'] = success('longaliasplayer', OTHER_UID)
     alias = '中文🧱' * 30 + '\n第二行'
     command = f'ioalias add "{alias}" longaliasplayer'
-    expected = f'已保存 {alias[:63]}…。'
+    expected = '已保存别名。'
     assert await command_sender(21031, command) == expected
     assert await command_sender(21031, command) == expected
     player = await resolve_player(alias, Bot(get_adapter(Adapter), '1'))

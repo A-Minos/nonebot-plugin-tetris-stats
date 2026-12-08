@@ -4,7 +4,7 @@
     "not_found": "No hay ningún alias compartido llamado {alias}.",
     "conflict": "{alias} ya apunta a otro jugador. Elimina primero el alias para cambiar el destino.",
     "reserved_character": "Los alias no pueden contener el signo ~.",
-    "saved": "Se guardó {alias}.",
+    "saved": "Se guardó el alias.",
     "removed": "Se eliminó {alias}.",
     "empty": "Este jugador no tiene alias compartidos."
   },

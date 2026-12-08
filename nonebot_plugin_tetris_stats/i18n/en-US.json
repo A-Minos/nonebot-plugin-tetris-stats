@@ -6,7 +6,7 @@
     "reserved_character": "Aliases cannot contain ~.",
     "add_account_usage": "Use a TETR.IO username or UID, not an @mention. Usage: ioalias add <alias> <TETR.IO username or UID>",
     "list_usage": "Usage: ioalias list <TETR.IO username or alias>",
-    "saved": "Saved {alias}.",
+    "saved": "Alias saved.",
     "removed": "Removed {alias}.",
     "empty": "This player has no shared aliases."
   },
