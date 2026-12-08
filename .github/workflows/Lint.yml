@@ -17,5 +17,3 @@ jobs:
           persist-credentials: false
 
       - uses: j178/prek-action@v3.1.2
-        with:
-          cache: 'false'
