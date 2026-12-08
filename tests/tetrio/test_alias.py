@@ -448,6 +448,7 @@ async def test_alias_list_bad_syntax_has_usage(command_sender: 'Sender', command
     assert await command_sender(21801, command) == '用法：ioalias list <TETR.IO 用户名或别名>'  # noqa: RUF001
 
 
-async def test_alias_add_at_has_usage(command_sender: 'Sender') -> None:
-    command = Message('ioalias add nickname ') + MessageSegment.at(21802)
+@pytest.mark.parametrize('prefix', ['ioalias add nickname ', 'tstats TETR.IO alias add "two words" '])
+async def test_alias_add_at_has_usage(command_sender: 'Sender', prefix: str) -> None:
+    command = Message(prefix) + MessageSegment.at(21802)
     assert '请填写 TETR.IO 用户名或 UID' in await command_sender(21801, command)
