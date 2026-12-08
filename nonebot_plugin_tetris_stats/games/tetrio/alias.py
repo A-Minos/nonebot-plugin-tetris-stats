@@ -21,15 +21,6 @@ from .constant import GAME_TYPE
 from .exception import AliasConflictError, AliasNotFoundError
 from .models import TETRIOPlayerAlias
 
-_ALIAS_PREVIEW_LIMIT = 64
-
-
-def alias_preview(alias: str) -> str:
-    if len(alias) <= _ALIAS_PREVIEW_LIMIT:
-        return alias
-    lines = alias[: _ALIAS_PREVIEW_LIMIT - 1].splitlines()
-    return (lines[0] if lines else '') + '…'
-
 
 async def resolve_player(who: str, bot: Bot) -> Player:
     if not who.startswith('~'):
@@ -101,7 +92,11 @@ async def _(alias: str, account: Player, event_session: Uninfo):
                     raise
                 if selected.uid != uid:
                     raise AliasConflictError(Lang.alias.conflict, alias=alias) from error
-        await UniMessage(Lang.alias.saved(alias=alias_preview(alias))).finish()
+        preview = alias
+        if len(alias) > 64:  # noqa: PLR2004
+            lines = alias[:63].splitlines()
+            preview = (lines[0] if lines else '') + '…'
+        await UniMessage(Lang.alias.saved(alias=preview)).finish()
 
 
 @assign('TETRIO.alias.remove', default_available=False)
