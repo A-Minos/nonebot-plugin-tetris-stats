@@ -8,6 +8,8 @@ class Alias:
     not_found: LangItem = LangItem('alias', 'not_found')
     conflict: LangItem = LangItem('alias', 'conflict')
     reserved_character: LangItem = LangItem('alias', 'reserved_character')
+    add_account_usage: LangItem = LangItem('alias', 'add_account_usage')
+    list_usage: LangItem = LangItem('alias', 'list_usage')
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
     empty: LangItem = LangItem('alias', 'empty')

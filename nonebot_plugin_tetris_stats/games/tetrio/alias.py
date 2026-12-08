@@ -3,7 +3,7 @@ from typing import Annotated, TypeAlias
 from arclet.alconna import Arg
 from nonebot.adapters import Bot
 from nonebot.params import Depends
-from nonebot_plugin_alconna import Args, Subcommand
+from nonebot_plugin_alconna import Args, At, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
@@ -43,7 +43,7 @@ command.add(
         'alias',
         Subcommand(
             'add',
-            Args(Arg('alias', str), Arg('account', get_player)),
+            Args(Arg('alias', str), Arg('account', At | str)),
             help_text=Lang.command.tetrio.alias.add.description.cast(),
         ),
         Subcommand('remove', Args(Arg('alias', str)), help_text=Lang.command.tetrio.alias.remove.description.cast()),
@@ -60,7 +60,10 @@ alc.shortcut(
 
 
 @assign('TETRIO.alias.add')
-async def _(alias: str, account: Player, event_session: Uninfo):
+async def _(alias: str, account: At | str, event_session: Uninfo):
+    if isinstance(account, At):
+        raise MessageFormatError(Lang.alias.add_account_usage)
+    player = get_player(account)
     if '~' in alias:
         raise MessageFormatError(Lang.alias.reserved_character)
     async with trigger(
@@ -69,7 +72,7 @@ async def _(alias: str, account: Player, event_session: Uninfo):
         command_type='alias',
         command_args=['add'],
     ):
-        uid = (await account.user).ID
+        uid = (await player.user).ID
         async with get_session() as session:
             session.add(TETRIOPlayerAlias(alias=alias, uid=uid))
             try:

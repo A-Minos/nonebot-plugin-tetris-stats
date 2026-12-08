@@ -24,6 +24,16 @@
           "description": "value of lang item type 'reserved_character'",
           "type": "string"
         },
+        "add_account_usage": {
+          "title": "add_account_usage",
+          "description": "value of lang item type 'add_account_usage'",
+          "type": "string"
+        },
+        "list_usage": {
+          "title": "list_usage",
+          "description": "value of lang item type 'list_usage'",
+          "type": "string"
+        },
         "saved": {
           "title": "saved",
           "description": "value of lang item type 'saved'",
