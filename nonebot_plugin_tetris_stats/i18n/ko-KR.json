@@ -4,7 +4,7 @@
     "not_found": "{alias} 공용 별칭이 없습니다.",
     "conflict": "{alias} 별칭은 다른 플레이어에 연결되어 있습니다. 변경하려면 먼저 삭제하세요.",
     "reserved_character": "별칭에는 ~를 포함할 수 없습니다.",
-    "saved": "{alias}을(를) 저장했습니다.",
+    "saved": "별칭을 저장했습니다.",
     "removed": "{alias}을(를) 삭제했습니다.",
     "empty": "이 플레이어의 공용 별칭이 없습니다."
   },

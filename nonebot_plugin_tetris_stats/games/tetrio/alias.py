@@ -92,7 +92,7 @@ async def _(alias: str, account: Player, event_session: Uninfo):
                     raise
                 if selected.uid != uid:
                     raise AliasConflictError(Lang.alias.conflict, alias=alias) from error
-        await UniMessage(Lang.alias.saved(alias=alias)).finish()
+        await UniMessage(Lang.alias.saved()).finish()
 
 
 @assign('TETRIO.alias.remove', default_available=False)
