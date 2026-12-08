@@ -25,7 +25,8 @@
         {
           "subtype": "warning",
           "types": [
-            "unverified"
+            "unverified",
+            "tetrio_v1_fallback"
           ]
         }
       ]

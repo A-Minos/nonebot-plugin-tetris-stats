@@ -14,7 +14,8 @@
       "query_bot": "Can't look up information for a bot"
     },
     "warning": {
-      "unverified": "* This account link is unverified, so the results may not belong to the intended user."
+      "unverified": "* This account link is unverified, so the results may not belong to the intended user.",
+      "tetrio_v1_fallback": "This player does not have the ranked data needed for v1. Showing v2 instead."
     }
   },
   "error": {

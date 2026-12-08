@@ -12,7 +12,8 @@
     "permission_denied": "No tienes permiso para ejecutar este comando",
     "wrong": { "query_bot": "No se puede consultar la información del bot" },
     "warning": {
-      "unverified": "* La vinculación de la cuenta no está verificada, por lo que la información podría no pertenecer al usuario indicado."
+      "unverified": "* La vinculación de la cuenta no está verificada, por lo que la información podría no pertenecer al usuario indicado.",
+      "tetrio_v1_fallback": "Este jugador no tiene los datos de clasificación necesarios para v1. Se muestra v2."
     }
   },
   "error": {

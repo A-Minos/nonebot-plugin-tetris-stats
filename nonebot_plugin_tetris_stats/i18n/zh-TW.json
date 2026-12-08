@@ -11,7 +11,10 @@
   "interaction": {
     "permission_denied": "你沒有執行此命令的權限",
     "wrong": { "query_bot": "無法查詢機器人的資訊" },
-    "warning": { "unverified": "* 因為無法驗證帳號綁定資訊，無法保證查詢結果屬於目標使用者。" }
+    "warning": {
+      "unverified": "* 因為無法驗證帳號綁定資訊，無法保證查詢結果屬於目標使用者。",
+      "tetrio_v1_fallback": "該玩家暫無 v1 所需的排位資料，本次使用 v2。"
+    }
   },
   "error": {
     "MessageFormatError": {

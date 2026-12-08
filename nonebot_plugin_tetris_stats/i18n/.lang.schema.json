@@ -75,6 +75,11 @@
               "title": "unverified",
               "description": "value of lang item type 'unverified'",
               "type": "string"
+            },
+            "tetrio_v1_fallback": {
+              "title": "tetrio_v1_fallback",
+              "description": "value of lang item type 'tetrio_v1_fallback'",
+              "type": "string"
             }
           }
         }
