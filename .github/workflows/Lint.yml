@@ -16,7 +16,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10.4.2
-
-      - name: Run prek
-        run: uvx --python 3.13 --from prek==0.6.1 prek run --all-files
+      - uses: j178/prek-action@v3.1.2
+        with:
+          cache: 'false'
