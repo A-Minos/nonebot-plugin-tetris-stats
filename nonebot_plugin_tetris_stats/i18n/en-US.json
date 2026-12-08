@@ -4,6 +4,8 @@
     "not_found": "No shared alias named {alias}.",
     "conflict": "{alias} already points to another player. Remove it first to change the target.",
     "reserved_character": "Aliases cannot contain ~.",
+    "add_account_usage": "Use a TETR.IO username or UID, not an @mention. Usage: ioalias add <alias> <TETR.IO username or UID>",
+    "list_usage": "Usage: ioalias list <TETR.IO username or alias>",
     "saved": "Saved {alias}.",
     "removed": "Removed {alias}.",
     "empty": "This player has no shared aliases."

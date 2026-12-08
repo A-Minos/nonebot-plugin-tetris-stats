@@ -1,10 +1,10 @@
 from typing import Annotated, TypeAlias
 
-from arclet.alconna import Arg
+from arclet.alconna import Arg, Field
 from nonebot.adapters import Bot
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import UniMessage, message_reaction
+from nonebot_plugin_alconna.uniseg import At, UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -43,11 +43,22 @@ command.add(
         'alias',
         Subcommand(
             'add',
-            Args(Arg('alias', str), Arg('account', get_player)),
+            Args(
+                Arg('alias', str),
+                Arg(
+                    'account',
+                    get_player,
+                    Field(unmatch_tips=lambda value: Lang.alias.add_account_usage() if isinstance(value, At) else ''),
+                ),
+            ),
             help_text=Lang.command.tetrio.alias.add.description.cast(),
         ),
         Subcommand('remove', Args(Arg('alias', str)), help_text=Lang.command.tetrio.alias.remove.description.cast()),
-        Subcommand('list', Args(Arg('who', str)), help_text=Lang.command.tetrio.alias.list.description.cast()),
+        Subcommand(
+            'list',
+            Args(Arg('who', str, Field(missing_tips=Lang.alias.list_usage))),
+            help_text=Lang.command.tetrio.alias.list.description.cast(),
+        ),
         help_text=Lang.command.tetrio.alias.description.cast(),
     ),
 )

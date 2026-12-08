@@ -7,6 +7,8 @@
         "not_found",
         "conflict",
         "reserved_character",
+        "add_account_usage",
+        "list_usage",
         "saved",
         "removed",
         "empty"
