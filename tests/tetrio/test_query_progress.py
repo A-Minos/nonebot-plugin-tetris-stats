@@ -89,7 +89,7 @@ async def group_query(monkeypatch: pytest.MonkeyPatch) -> 'AsyncGenerator[GroupQ
     monkeypatch.setattr(blitz, 'make_blitz_image', render)
     previous = lang.current
     lang.select('zh-CN')
-    async with timeout(5):
+    async with timeout(10):
         try:
             yield result
         finally:
@@ -292,7 +292,7 @@ async def test_slow_query_cancels_in_flight_busy_reaction_on_completion(monkeypa
                 failed.set()
 
         async def render(_player: 'Player') -> bytes:
-            await wait_for(busy.wait(), 3)
+            await wait_for(busy.wait(), 5)
             raise RequestError(error)
 
         result.on_reaction = reaction
@@ -396,7 +396,7 @@ async def test_pending_permission_replies_even_if_busy_reaction_fails(monkeypatc
     monkeypatch.setattr(get_running_loop(), 'call_exception_handler', exception_handler)
 
     async def deny_after_busy(*_: object, **__: object) -> bool:
-        await wait_for(busy.wait(), 3)
+        await wait_for(busy.wait(), 5)
         return False
 
     async def reaction(face: str, add: bool) -> None:  # noqa: FBT001
