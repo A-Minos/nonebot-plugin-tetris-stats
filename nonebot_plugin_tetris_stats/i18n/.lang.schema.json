@@ -3,6 +3,129 @@
   "description": "Schema for lang file",
   "type": "object",
   "properties": {
+    "player_group": {
+      "title": "Player_group",
+      "description": "Scope 'player_group' of lang item",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "help": {
+          "title": "help",
+          "description": "value of lang item type 'help'",
+          "type": "string"
+        },
+        "list_help": {
+          "title": "list_help",
+          "description": "value of lang item type 'list_help'",
+          "type": "string"
+        },
+        "show_help": {
+          "title": "show_help",
+          "description": "value of lang item type 'show_help'",
+          "type": "string"
+        },
+        "page_help": {
+          "title": "page_help",
+          "description": "value of lang item type 'page_help'",
+          "type": "string"
+        },
+        "shortcut": {
+          "title": "shortcut",
+          "description": "value of lang item type 'shortcut'",
+          "type": "string"
+        },
+        "create_help": {
+          "title": "create_help",
+          "description": "value of lang item type 'create_help'",
+          "type": "string"
+        },
+        "delete_help": {
+          "title": "delete_help",
+          "description": "value of lang item type 'delete_help'",
+          "type": "string"
+        },
+        "add_help": {
+          "title": "add_help",
+          "description": "value of lang item type 'add_help'",
+          "type": "string"
+        },
+        "remove_help": {
+          "title": "remove_help",
+          "description": "value of lang item type 'remove_help'",
+          "type": "string"
+        },
+        "invalid_name": {
+          "title": "invalid_name",
+          "description": "value of lang item type 'invalid_name'",
+          "type": "string"
+        },
+        "not_found": {
+          "title": "not_found",
+          "description": "value of lang item type 'not_found'",
+          "type": "string"
+        },
+        "exists": {
+          "title": "exists",
+          "description": "value of lang item type 'exists'",
+          "type": "string"
+        },
+        "created": {
+          "title": "created",
+          "description": "value of lang item type 'created'",
+          "type": "string"
+        },
+        "deleted": {
+          "title": "deleted",
+          "description": "value of lang item type 'deleted'",
+          "type": "string"
+        },
+        "empty": {
+          "title": "empty",
+          "description": "value of lang item type 'empty'",
+          "type": "string"
+        },
+        "no_groups": {
+          "title": "no_groups",
+          "description": "value of lang item type 'no_groups'",
+          "type": "string"
+        },
+        "member_exists": {
+          "title": "member_exists",
+          "description": "value of lang item type 'member_exists'",
+          "type": "string"
+        },
+        "member_not_found": {
+          "title": "member_not_found",
+          "description": "value of lang item type 'member_not_found'",
+          "type": "string"
+        },
+        "member_added": {
+          "title": "member_added",
+          "description": "value of lang item type 'member_added'",
+          "type": "string"
+        },
+        "member_removed": {
+          "title": "member_removed",
+          "description": "value of lang item type 'member_removed'",
+          "type": "string"
+        },
+        "missing_entries": {
+          "title": "missing_entries",
+          "description": "value of lang item type 'missing_entries'",
+          "type": "string"
+        },
+        "roster": {
+          "title": "roster",
+          "description": "value of lang item type 'roster'",
+          "type": "string"
+        },
+        "page_out_of_range": {
+          "title": "page_out_of_range",
+          "description": "value of lang item type 'page_out_of_range'",
+          "type": "string"
+        }
+      }
+    },
     "alias": {
       "title": "Alias",
       "description": "Scope 'alias' of lang item",
