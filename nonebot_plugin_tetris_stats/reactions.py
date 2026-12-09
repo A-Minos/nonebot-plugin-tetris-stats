@@ -42,7 +42,7 @@ def reaction_faces(bot: Bot) -> ReactionFaces | None:
 
 
 async def reaction_busy(emoji_id: str) -> None:
-    await sleep(1.5)
+    await sleep(3)
     await message_reaction(emoji_id)
 
 
