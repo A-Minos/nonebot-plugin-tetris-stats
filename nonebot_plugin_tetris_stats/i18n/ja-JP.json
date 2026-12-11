@@ -36,6 +36,7 @@
         "leaderboard": "ランキングの取得エラー:\n{detail}",
         "user_info": "ユーザー情報の取得エラー:\n{detail}",
         "summaries": "ユーザー概要の取得エラー:\n{detail}",
+        "user_not_found": "TETR.IO プレイヤーが見つかりません。ユーザー名を確認してください。",
         "league_history": "リーグ履歴の取得エラー:\n{detail}",
         "records": "ユーザー記録の取得エラー:\n{detail}"
       },

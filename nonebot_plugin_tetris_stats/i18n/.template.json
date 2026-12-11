@@ -65,6 +65,7 @@
                 "leaderboard",
                 "user_info",
                 "summaries",
+                "user_not_found",
                 "league_history",
                 "records"
               ]

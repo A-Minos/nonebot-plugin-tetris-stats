@@ -36,6 +36,7 @@
         "leaderboard": "Error al solicitar la clasificación:\n{detail}",
         "user_info": "Error al solicitar la información del usuario:\n{detail}",
         "summaries": "Error al solicitar los resúmenes del usuario:\n{detail}",
+        "user_not_found": "No se encontró al jugador de TETR.IO. Comprueba el nombre de usuario.",
         "league_history": "Error al solicitar el historial de liga:\n{detail}",
         "records": "Error al solicitar los récords del usuario:\n{detail}"
       },
