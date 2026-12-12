@@ -1,4 +1,5 @@
 from enum import StrEnum
+from http import HTTPStatus
 from types import MappingProxyType
 from typing import Literal, NamedTuple, cast, overload
 
@@ -90,7 +91,6 @@ class Player:
         self._user_info: UserInfoSuccess | None = None
         self._summaries: dict[Summaries, SummariesModel] = {}
         self._records: dict[RecordKey, RecordsSoloSuccessModel] = {}
-        self._leagueflow: LeagueFlowSuccess | None = None
 
     @property
     def _request_user_parameter(self) -> str:
@@ -166,18 +166,19 @@ class Player:
             )
         return self._summaries[summaries_type]
 
-    async def get_leagueflow(self) -> LeagueFlowSuccess:
-        if self._leagueflow is None:
-            response = await Cache.get(BASE_URL / 'labs/leagueflow' / self._request_user_parameter)
-            response.raise_for_status()
-            leagueflow: LeagueFlow = type_validate_json(
-                LeagueFlow,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
-                response.content,
-            )
-            if isinstance(leagueflow, FailedModel):
-                raise RequestError(Lang.error.RequestError.TETR_IO.league_history, detail=leagueflow.error)
-            self._leagueflow = leagueflow
-        return self._leagueflow
+    @alru_cache
+    async def get_leagueflow(self) -> LeagueFlowSuccess | None:
+        response = await Cache.get(BASE_URL / 'labs/leagueflow' / self._request_user_parameter)
+        if response.status_code == HTTPStatus.FORBIDDEN:
+            return None
+        response.raise_for_status()
+        leagueflow: LeagueFlow = type_validate_json(
+            LeagueFlow,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            response.content,
+        )
+        if isinstance(leagueflow, FailedModel):
+            raise RequestError(Lang.error.RequestError.TETR_IO.league_history, detail=leagueflow.error)
+        return leagueflow
 
     @property
     async def sprint(self) -> SummariesSoloSuccessModel:
