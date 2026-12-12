@@ -12,7 +12,6 @@ from nonebot.log import logger
 from nonebot.permission import SUPERUSER
 from nonebot_plugin_alconna import Alconna, Args, Option, on_alconna
 from rich.progress import Progress
-from yarl import URL
 
 from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
@@ -30,29 +29,26 @@ alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', s
 
 async def download_templates(tag: str) -> Path:
     logger.info(f'开始下载模板 {tag}')
-    async with create_session(config.tetris.proxy.github or config.tetris.proxy.main, timeout=5.0) as client:
-        if tag == 'latest':
-            logger.info('目标为 latest, 正在获取最新版本号')
-            release = await client.get(f'{RELEASES_URL}/latest')
-            release.raise_for_status()
-            if release.url is None:
+    url = f'{RELEASES_URL}/latest/download/dist.zip' if tag == 'latest' else f'{RELEASES_URL}/download/{tag}/dist.zip'
+    async with (
+        create_session(config.tetris.proxy.github or config.tetris.proxy.main, timeout=5.0) as client,
+        await client.get(url, stream=True) as response,
+    ):
+        if response.status_code == HTTPStatus.NOT_FOUND:
+            if tag == 'latest':
                 raise TemplateUpdateError(Lang.template_ui.update_failed)
-            tag = URL(release.url).name
-            logger.success(f'获取到的最新版本号: {tag}')
+            raise TemplateUpdateError(Lang.template_ui.invalid_tag, revision=tag)
+        response.raise_for_status()
         path = CACHE_PATH / f'dist_{time_ns()}.zip'
         with Progress() as progress:
-            task_id = progress.add_task('[red]Downloading...', total=None)
-            async with (
-                await client.get(f'{RELEASES_URL}/download/{tag}/dist.zip', stream=True) as response,
-                aopen(path, 'wb') as file,
-            ):
-                response.raise_for_status()
-                progress.update(task_id, total=int(response.headers.get('content-length', 0)) or None)
+            total = int(response.headers.get('content-length', 0)) or None
+            task_id = progress.add_task('[red]Downloading...', total=total)
+            async with aopen(path, 'wb') as file:
                 async for chunk in await response.iter_content(64 * 1024):
                     await file.write(chunk)
                     progress.update(task_id, advance=len(chunk))
-        logger.success('模板下载完成')
-        return path
+    logger.success('模板下载完成')
+    return path
 
 
 def unzip_templates(zip_path: Path) -> Path:
@@ -104,18 +100,10 @@ async def init_templates(tag: str) -> bool:
     return True
 
 
-async def check_tag(tag: str) -> bool:
-    async with create_session(config.tetris.proxy.github or config.tetris.proxy.main, timeout=5.0) as client:
-        response = await client.get(f'{RELEASES_URL}/tag/{tag}', allow_redirects=False)
-        return response.status_code != HTTPStatus.NOT_FOUND
-
-
 @alc.handle()
 async def _(bot: Bot, event: Event, revision: str | None = None):
     if not await SUPERUSER(bot, event):
         raise PermissionDeniedError
-    if revision is not None and not await check_tag(revision):
-        raise TemplateUpdateError(Lang.template_ui.invalid_tag, revision=revision)
     logger.info('开始更新模板')
     if await init_templates(revision or 'latest'):
         await alc.finish(Lang.template_ui.update_success())

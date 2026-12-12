@@ -1,13 +1,19 @@
 # ruff: noqa: S101
 
-from asyncio import CancelledError, Event, get_running_loop, timeout, wait, wait_for
+from asyncio import CancelledError, Event, get_running_loop, timeout, to_thread, wait, wait_for
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from hashlib import sha256
+from io import BytesIO
 from itertools import count
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, Mock
+from zipfile import ZipFile
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 from nonebot import get_adapter, get_driver
 from nonebot.adapters import satori
 from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment
@@ -430,34 +436,76 @@ async def test_non_query_commands_react(monkeypatch: pytest.MonkeyPatch, command
     assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, face, True)]
 
 
-@pytest.mark.parametrize(('updated', 'reply', 'face'), [(True, '模板更新成功', '478'), (False, '模板更新失败', '479')])
+@pytest.mark.parametrize(
+    ('command', 'asset', 'valid_hash'),
+    [
+        ('更新模板', '/releases/latest/download/dist.zip', True),
+        ('更新模板 -R 2.6.4', '/releases/download/2.6.4/dist.zip', True),
+        ('更新模板', '/releases/latest/download/dist.zip', False),
+    ],
+)
 async def test_update_templates_reacts(
-    monkeypatch: pytest.MonkeyPatch, reply: str, face: str, *, updated: bool
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str, asset: str, *, valid_hash: bool
 ) -> None:
     from nonebot_plugin_tetris_stats.utils import templates  # noqa: PLC0415
 
-    async def update(_: str) -> bool:
-        return updated
+    archive = BytesIO()
+    content = b'<html>template</html>'
+    with ZipFile(archive, 'w') as package:
+        package.writestr('index.html', content)
+        digest = sha256(content if valid_hash else b'previous').hexdigest()
+        package.writestr('hash.sha256', f'{digest}  index.html\n')
 
-    monkeypatch.setattr(templates, 'init_templates', update)
+    async def redirect(_: web.Request) -> web.Response:
+        raise web.HTTPFound(location='/archive')
+
+    async def download(_: web.Request) -> web.Response:
+        return web.Response(body=archive.getvalue())
+
+    app = web.Application()
+    app.router.add_get(asset, redirect)
+    app.router.add_get('/archive', download)
+    monkeypatch.setattr(templates, 'CACHE_PATH', tmp_path)
+    monkeypatch.setattr(templates, 'TEMPLATES_DIR', tmp_path / 'templates')
     monkeypatch.setattr(get_driver().config, 'superusers', {'31001'})
-    async with group_query(monkeypatch) as result:
-        await result.run('更新模板')
-    assert result.replies == [Message(reply)]
+    async with TestServer(app) as server, group_query(monkeypatch) as result:
+        monkeypatch.setattr(templates, 'RELEASES_URL', str(server.make_url('/releases')))
+        await result.run(command)
+    if valid_hash:
+        assert await to_thread((templates.TEMPLATES_DIR / 'index.html').read_bytes) == content
+        assert result.replies == [Message('模板更新成功')]
+    else:
+        assert result.replies == [Message('模板更新失败')]
+    face = '478' if valid_hash else '479'
     assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, face, True)]
+
+
+@pytest.mark.parametrize(
+    ('command', 'reply'),
+    [('更新模板', '模板更新失败'), ('更新模板 --revision missing', 'missing 不是模板仓库中的有效标签')],
+)
+async def test_missing_template_asset(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str, reply: str
+) -> None:
+    from nonebot_plugin_tetris_stats.utils import templates  # noqa: PLC0415
+
+    monkeypatch.setattr(templates, 'CACHE_PATH', tmp_path)
+    monkeypatch.setattr(get_driver().config, 'superusers', {'31001'})
+    async with TestServer(web.Application()) as server, group_query(monkeypatch) as result:
+        monkeypatch.setattr(templates, 'RELEASES_URL', str(server.make_url('/releases')))
+        await result.run(command)
+    assert result.replies == [Message(reply)]
+    assert not await to_thread(lambda: list(tmp_path.glob('*.zip')))
 
 
 async def test_denied_template_update_reacts_without_running_update(monkeypatch: pytest.MonkeyPatch) -> None:
     from nonebot_plugin_tetris_stats.utils import templates  # noqa: PLC0415
 
-    check_tag = AsyncMock()
     update = AsyncMock()
-    monkeypatch.setattr(templates, 'check_tag', check_tag)
     monkeypatch.setattr(templates, 'init_templates', update)
     monkeypatch.setattr(get_driver().config, 'superusers', set())
     async with group_query(monkeypatch) as result:
         await result.run('更新模板 --revision v1')
-    check_tag.assert_not_awaited()
     update.assert_not_awaited()
     assert result.replies == []
     assert sorted(result.reactions) == [(result.message_id, '307', True), (result.message_id, '479', True)]
