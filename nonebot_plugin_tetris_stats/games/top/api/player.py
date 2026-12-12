@@ -35,8 +35,9 @@ class Player:
     async def get_profile(self) -> UserProfile:
         """获取用户信息"""
         if self._user_profile is None:
-            raw_user_profile = await request.request(BASE_URL / 'profile.php' % {'user': self.user_name}, is_json=False)
-            self._user_profile = self._parse_profile(raw_user_profile)
+            response = await request.request(BASE_URL / 'profile.php' % {'user': self.user_name}, is_json=False)
+            response.raise_for_status()
+            self._user_profile = self._parse_profile(response.content)
             await anti_duplicate_add(
                 TOPHistoricalData(
                     user_unique_identifier=(await self.user).unique_identifier,

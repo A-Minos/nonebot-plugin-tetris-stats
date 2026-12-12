@@ -118,8 +118,9 @@ class Player:
     async def get_info(self) -> UserInfoSuccess:
         """Get User Info"""
         if self._user_info is None:
-            raw_user_info = await Cache.get(BASE_URL / 'users' / self._request_user_parameter)
-            user_info: UserInfo = type_validate_json(UserInfo, raw_user_info)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            response = await Cache.get(BASE_URL / 'users' / self._request_user_parameter)
+            response.raise_for_status()
+            user_info: UserInfo = type_validate_json(UserInfo, response.content)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
             if isinstance(user_info, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.user_info, detail=user_info.error)
             self._user_info = user_info
@@ -146,12 +147,11 @@ class Player:
 
     async def get_summaries(self, summaries_type: Summaries) -> SummariesModel:
         if summaries_type not in self._summaries:
-            raw_summaries = await Cache.get(
-                BASE_URL / 'users' / self._request_user_parameter / 'summaries' / summaries_type
-            )
+            response = await Cache.get(BASE_URL / 'users' / self._request_user_parameter / 'summaries' / summaries_type)
+            response.raise_for_status()
             summaries: SummariesModel | FailedModel = type_validate_json(
                 self.__SUMMARIES_MAPPING[summaries_type] | FailedModel,  # type: ignore[assignment, arg-type]  # pyright: ignore[reportArgumentType]  #! waiting for [PEP 747](https://peps.python.org/pep-0747/)
-                raw_summaries,
+                response.content,
             )
             if isinstance(summaries, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.summaries, detail=summaries.error)
@@ -168,9 +168,11 @@ class Player:
 
     async def get_leagueflow(self) -> LeagueFlowSuccess:
         if self._leagueflow is None:
+            response = await Cache.get(BASE_URL / 'labs/leagueflow' / self._request_user_parameter)
+            response.raise_for_status()
             leagueflow: LeagueFlow = type_validate_json(
                 LeagueFlow,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
-                await Cache.get(BASE_URL / 'labs/leagueflow' / self._request_user_parameter),
+                response.content,
             )
             if isinstance(leagueflow, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.league_history, detail=leagueflow.error)
@@ -243,8 +245,12 @@ class Player:
         if parameter is not None:
             url = url % parameter.to_params()
         if (record_key := RecordKey(mode_type, records_type, url.query_string)) not in self._records:
-            raw_records = await Cache.get(url)
-            records: RecordsSoloSuccessModel | FailedModel = type_validate_json(SoloRecord, raw_records)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            response = await Cache.get(url)
+            response.raise_for_status()
+            records: RecordsSoloSuccessModel | FailedModel = type_validate_json(
+                SoloRecord,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+                response.content,
+            )
             if isinstance(records, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.records, detail=records.error)
             self._records[record_key] = records

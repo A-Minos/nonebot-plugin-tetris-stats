@@ -94,12 +94,12 @@ async def _(
     background_tasks: BackgroundTasks,
 ) -> Response:
     if not (path := CACHE_PATH / 'tetrio' / resource_type / f'{user_id}_{revision}.png').exists():
-        image = img_to_png(
-            await resource_request.request(
-                BASE_URL / resource_type / f'{user_id}.jpg' % {'rv': revision},
-                is_json=False,
-            )
+        response = await resource_request.request(
+            BASE_URL / resource_type / f'{user_id}.jpg' % {'rv': revision},
+            is_json=False,
         )
+        response.raise_for_status()
+        image = img_to_png(response.content)
         background_tasks.add_task(write_cache, path=path, data=image)
         return Response(content=image, media_type='image/png')
     return FileResponse(path)

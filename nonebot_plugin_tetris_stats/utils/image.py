@@ -50,7 +50,9 @@ async def get_avatar(user: User, scheme: Literal['Data URI', 'bytes'], default: 
             msg = "Can't get avatar"
             raise TypeError(msg)
         return default
-    avatar = await request.request(URL(user.avatar), is_json=False)
+    response = await request.request(URL(user.avatar), is_json=False)
+    response.raise_for_status()
+    avatar = response.content
     if scheme == 'Data URI':
         avatar_format = Image.open(BytesIO(avatar)).format
         if avatar_format is None:

@@ -88,5 +88,7 @@ async def records(
     return model
 
 
-async def get(url: URL, parameter: Parameter, extra_headers: dict | None = None) -> bytes:
-    return await Cache.get(url % parameter.to_params(), extra_headers)
+async def get(url: URL, parameter: Parameter, extra_headers: dict[str, str] | None = None) -> bytes:
+    response = await Cache.get(url % parameter.to_params(), extra_headers)
+    response.raise_for_status()
+    return response.content

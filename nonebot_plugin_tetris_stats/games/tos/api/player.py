@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import cast, overload
 
-from httpx import TimeoutException
+from niquests.exceptions import Timeout
 from nonebot.compat import type_validate_json
 from yarl import URL
 
@@ -64,10 +64,10 @@ class Player:
             else:
                 path = 'getUsernameInfo'
                 query = {'username': cast('str', self.user_name)}
-            raw_user_info = await request.failover_request(
-                [i / path % query for i in BASE_URL], failover_code=[502], failover_exc=(TimeoutException,)
+            response = await request.failover_request(
+                [i / path % query for i in BASE_URL], failover_code=[502], failover_exc=(Timeout,)
             )
-            user_info: UserInfo = type_validate_json(UserInfo, raw_user_info)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            user_info: UserInfo = type_validate_json(UserInfo, response.content)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
             if not isinstance(user_info, UserInfoSuccess):
                 raise RequestError(Lang.error.RequestError.TOS.user_info, detail=user_info.error)
             self._user_info = user_info
@@ -87,15 +87,15 @@ class Player:
             other_parameter = {}
         params = (URL('') % dict(sorted(other_parameter.items()))).human_repr()
         if self._user_profile.get(params) is None:
-            raw_user_profile = await request.failover_request(
+            response = await request.failover_request(
                 [
                     i / 'getProfile' % {'id': self.teaid or cast('str', self.user_name), **other_parameter}
                     for i in BASE_URL
                 ],
                 failover_code=[502],
-                failover_exc=(TimeoutException,),
+                failover_exc=(Timeout,),
             )
-            self._user_profile[params] = type_validate_json(UserProfile, raw_user_profile)
+            self._user_profile[params] = type_validate_json(UserProfile, response.content)
             await anti_duplicate_add(
                 TOSHistoricalData(
                     user_unique_identifier=(await self.user).unique_identifier,
