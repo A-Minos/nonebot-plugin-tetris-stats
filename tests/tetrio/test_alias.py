@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from httpx import AsyncClient, MockTransport, Request, Response
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse, Response
+from niquests import AsyncSession as HTTPClient
 from nonebot import get_adapter
 from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, MessageSegment, PrivateMessageEvent
 from nonebot.adapters.onebot.v11.event import Sender as EventSender
@@ -38,9 +40,8 @@ MESSAGES = count(20000)
 
 
 def success(username: str, uid: str) -> Response:
-    return Response(
-        200,
-        json={
+    return JSONResponse(
+        {
             'success': True,
             'cache': {'status': 'hit', 'cached_at': '2026-01-01T00:00:00Z', 'cached_until': '2026-01-01T00:00:00Z'},
             'data': {
@@ -68,12 +69,15 @@ async def tetrio_http(monkeypatch: pytest.MonkeyPatch) -> 'AsyncIterator[Respons
     from nonebot_plugin_tetris_stats.games.tetrio.api import cache  # noqa: PLC0415
 
     responses: Responses = {}
+    app = FastAPI()
 
-    def respond(request: Request) -> Response:
-        return responses[request.url.path]
+    @app.get('/{path:path}')
+    async def respond(path: str) -> Response:
+        return responses[f'/{path}']
 
     await cache.Cache.cache.clear()
-    async with AsyncClient(transport=MockTransport(respond)) as client:
+    async with HTTPClient(app=app) as client:
+        client.mount('https://', client.get_adapter('asgi://default'))
         monkeypatch.setattr(cache.request, 'client', client)
         # Keep production Request.request; skip the one-second limiter in this local transport test.
         monkeypatch.setattr(cache.request, 'request', unwrap(cache.request.request))

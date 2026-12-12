@@ -1,3 +1,5 @@
+from typing import Never
+
 import pytest
 
 
@@ -12,7 +14,7 @@ async def test_get_records_uses_enum_values_in_url(monkeypatch: pytest.MonkeyPat
     class RequestInterceptedError(Exception):
         pass
 
-    async def intercept_request(url: object) -> bytes:
+    async def intercept_request(url: object) -> Never:
         if not str(url).endswith('/users/test-user/records/blitz/top'):
             pytest.fail(f'unexpected records URL: {url}')
         raise RequestInterceptedError

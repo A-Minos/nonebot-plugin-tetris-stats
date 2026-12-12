@@ -6,7 +6,6 @@ from time import time_ns
 from zipfile import ZipFile
 
 from aiofiles import open as aopen
-from httpx import AsyncClient
 from nonebot import get_driver
 from nonebot.adapters import Bot, Event
 from nonebot.log import logger
@@ -17,10 +16,12 @@ from rich.progress import Progress
 from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
 from .exception import PermissionDeniedError, TemplateUpdateError
+from .request import create_session
 
 driver = get_driver()
 
 TEMPLATES_DIR = config.tetris.dev.template_path or DATA_PATH / 'templates'
+RELEASES_URL = 'https://github.com/A-Minos/tetris-stats-templates-new/releases'
 
 
 alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})))
@@ -28,37 +29,26 @@ alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', s
 
 async def download_templates(tag: str) -> Path:
     logger.info(f'开始下载模板 {tag}')
-    async with AsyncClient(proxy=config.tetris.proxy.github or config.tetris.proxy.main) as client:
-        if tag == 'latest':
-            logger.info('目标为 latest, 正在获取最新版本号')
-            tag = (
-                (
-                    await client.get(
-                        'https://github.com/A-Minos/tetris-stats-templates-new/releases/latest', follow_redirects=True
-                    )
-                )
-                .url.path.strip('/')
-                .rsplit('/', 1)[-1]
-            )
-            logger.success(f'获取到的最新版本号: {tag}')
+    url = f'{RELEASES_URL}/latest/download/dist.zip' if tag == 'latest' else f'{RELEASES_URL}/download/{tag}/dist.zip'
+    async with (
+        create_session(config.tetris.proxy.github or config.tetris.proxy.main, timeout=5.0) as client,
+        await client.get(url, stream=True) as response,
+    ):
+        if response.status_code == HTTPStatus.NOT_FOUND:
+            if tag == 'latest':
+                raise TemplateUpdateError(Lang.template_ui.update_failed)
+            raise TemplateUpdateError(Lang.template_ui.invalid_tag, revision=tag)
+        response.raise_for_status()
         path = CACHE_PATH / f'dist_{time_ns()}.zip'
         with Progress() as progress:
-            task_id = progress.add_task('[red]Downloading...', total=None)
-            async with (
-                client.stream(
-                    'GET',
-                    f'https://github.com/A-Minos/tetris-stats-templates-new/releases/download/{tag}/dist.zip',
-                    follow_redirects=True,
-                ) as response,
-                aopen(path, 'wb') as file,
-            ):
-                response.raise_for_status()
-                progress.update(task_id, total=int(response.headers.get('content-length', 0)) or None)
-                async for chunk in response.aiter_bytes():
+            total = int(response.headers.get('content-length', 0)) or None
+            task_id = progress.add_task('[red]Downloading...', total=total)
+            async with aopen(path, 'wb') as file:
+                async for chunk in await response.iter_content(64 * 1024):
                     await file.write(chunk)
                     progress.update(task_id, advance=len(chunk))
-        logger.success('模板下载完成')
-        return path
+    logger.success('模板下载完成')
+    return path
 
 
 def unzip_templates(zip_path: Path) -> Path:
@@ -110,19 +100,10 @@ async def init_templates(tag: str) -> bool:
     return True
 
 
-async def check_tag(tag: str) -> bool:
-    async with AsyncClient(proxy=config.tetris.proxy.github or config.tetris.proxy.main) as client:
-        return (
-            await client.get(f'https://github.com/A-Minos/tetris-stats-templates-new/releases/tag/{tag}')
-        ).status_code != HTTPStatus.NOT_FOUND
-
-
 @alc.handle()
 async def _(bot: Bot, event: Event, revision: str | None = None):
     if not await SUPERUSER(bot, event):
         raise PermissionDeniedError
-    if revision is not None and not await check_tag(revision):
-        raise TemplateUpdateError(Lang.template_ui.invalid_tag, revision=revision)
     logger.info('开始更新模板')
     if await init_templates(revision or 'latest'):
         await alc.finish(Lang.template_ui.update_success())

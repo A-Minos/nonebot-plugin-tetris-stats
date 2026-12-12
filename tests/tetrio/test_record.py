@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http import HTTPStatus
 from json import dumps, loads
 from typing import TYPE_CHECKING, Literal, Protocol
 
@@ -206,18 +207,20 @@ def record_api(monkeypatch: pytest.MonkeyPatch) -> _RecordAPI:
     from nonebot_plugin_tetris_stats.games.tetrio.api import player as player_module  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.api.player import Player  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.user import User  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.request import Response  # noqa: PLC0415
 
     api = _RecordAPI(Player(user_id='user-id', trust=True), _summary(None), [], [])
 
-    async def get(url: URL) -> bytes:
+    async def get(url: URL) -> Response:
         if '/summaries/' in url.path:
-            return api.summary.model_dump_json(by_alias=True).encode()
+            return Response(HTTPStatus.OK, api.summary.model_dump_json(by_alias=True).encode())
         api.record_requests.append(url)
         entries = api.entries
         if (after := url.query.get('after')) is not None:
             pri, sec, ter = map(float, after.split(':'))
             entries = [entry for entry in entries if (entry.p.pri, entry.p.sec, entry.p.ter) < (pri, sec, ter)]
-        return _records(entries[: int(url.query.get('limit', '25'))]).model_dump_json(by_alias=True).encode()
+        records = _records(entries[: int(url.query.get('limit', '25'))])
+        return Response(HTTPStatus.OK, records.model_dump_json(by_alias=True).encode())
 
     async def add(_: 'TETRIOHistoricalData') -> None:
         return None
@@ -560,12 +563,13 @@ async def test_player_records_cache_isolated_by_mode_type_and_parameters(monkeyp
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.records import Parameter  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.user import User  # noqa: PLC0415
     from nonebot_plugin_tetris_stats.games.tetrio.api.typedefs import Prisecter  # noqa: PLC0415
+    from nonebot_plugin_tetris_stats.utils.request import Response  # noqa: PLC0415
 
     requested: list[str] = []
 
-    async def fake_get(url: URL) -> bytes:
+    async def fake_get(url: URL) -> Response:
         requested.append(str(url))
-        return dumps(
+        body = dumps(
             {
                 'success': True,
                 'cache': {
@@ -576,6 +580,7 @@ async def test_player_records_cache_isolated_by_mode_type_and_parameters(monkeyp
                 'data': {'entries': []},
             }
         ).encode()
+        return Response(HTTPStatus.OK, body)
 
     async def fake_add(_: TETRIOHistoricalData) -> None:
         return None
