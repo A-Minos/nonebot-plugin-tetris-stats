@@ -26,6 +26,7 @@ dependencies = [
     "nonebot-plugin-permission>=0.3.1,<0.4",
     "nonebot-plugin-uninfo>=0.11.2",
     "nonebot-plugin-user>=0.6.1",
+    "nonebot-plugin-wait-a-minute>=0.6.1,<0.7",
     "nonebot-plugin-waiter>=0.8.1",
     "nonebot-session-to-uninfo>=0.0.2",
     "nonebot2[fastapi]>=2.5.0",
