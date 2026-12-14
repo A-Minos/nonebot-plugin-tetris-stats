@@ -9,6 +9,14 @@
         "reserved_character",
         "add_account_usage",
         "list_usage",
+        "nominate_exists",
+        "nominate_pending",
+        "nominated",
+        "pending_empty",
+        "approve_missing",
+        "nomination_missing",
+        "nomination_approved",
+        "nomination_rejected",
         "saved",
         "removed",
         "empty"
@@ -219,6 +227,30 @@
                 },
                 {
                   "subtype": "list",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "nominate",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "pending",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "approve",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "reject",
                   "types": [
                     "description"
                   ]

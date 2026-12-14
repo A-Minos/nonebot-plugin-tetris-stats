@@ -59,6 +59,22 @@ command.add(
             Args(Arg('who', str, Field(missing_tips=Lang.alias.list_usage))),
             help_text=Lang.command.tetrio.alias.list.description.cast(),
         ),
+        Subcommand(
+            'nominate',
+            Args(Arg('alias', str), Arg('account', get_player)),
+            help_text=Lang.command.tetrio.alias.nominate.description.cast(),
+        ),
+        Subcommand('pending', help_text=Lang.command.tetrio.alias.pending.description.cast()),
+        Subcommand(
+            'approve',
+            Args(Arg('nomination_id', int), Arg('alias', str)),
+            help_text=Lang.command.tetrio.alias.approve.description.cast(),
+        ),
+        Subcommand(
+            'reject',
+            Args(Arg('nomination_id', int)),
+            help_text=Lang.command.tetrio.alias.reject.description.cast(),
+        ),
         help_text=Lang.command.tetrio.alias.description.cast(),
     ),
 )
