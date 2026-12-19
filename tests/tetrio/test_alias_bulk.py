@@ -69,22 +69,29 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 项，未找到 0 项。'
 
 
-async def test_remove_more_than_a_hundred_aliases(command_sender: 'Sender') -> None:
-    from nonebot_plugin_orm import get_session
+async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+    from nonebot_plugin_tetris_stats.games.tetrio import alias
     from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias
     from tests.tetrio.test_alias import allow_alias_management
 
     manager = 37224
     await allow_alias_management(manager)
-    extras = [f'extra-{n}' for n in range(101)]
-    async with get_session() as session:
-        await session.merge(TETRIOPlayerAlias(alias='batch-target', uid=UID))
-        await session.commit()
-    large_batch = ' '.join(['batch-target', *extras])
-    assert await command_sender(manager, f'ioalias remove {large_batch}') == '已删除 1 项，未找到 101 项。'
-    async with get_session() as session:
-        assert await session.get(TETRIOPlayerAlias, 'batch-target') is None
+    engine = create_async_engine('sqlite+aiosqlite:///:memory:')
+    sessions = async_sessionmaker(binds={TETRIOPlayerAlias: engine})
+    monkeypatch.setattr(alias, 'get_session', sessions)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(TETRIOPlayerAlias.__table__.create)
+        async with sessions.begin() as session:
+            session.add(TETRIOPlayerAlias(alias='batch-target', uid=UID))
+        extras = ' '.join(f'extra-{n}' for n in range(101))
+        assert await command_sender(manager, f'ioalias remove batch-target {extras}') == '已删除 1 项，未找到 101 项。'
+        async with sessions() as session:
+            assert await session.get(TETRIOPlayerAlias, 'batch-target') is None
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.parametrize(

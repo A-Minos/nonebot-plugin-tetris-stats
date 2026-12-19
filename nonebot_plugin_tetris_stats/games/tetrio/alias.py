@@ -128,7 +128,7 @@ async def _(aliases: tuple[str, ...], message: UniMsg, event_session: Uninfo):
         command_args=['remove'],
     ):
         async with get_session() as session:
-            connection = await session.connection()
+            connection = await session.connection(bind_arguments={'mapper': TETRIOPlayerAlias})
             result = await connection.execute(delete(TETRIOPlayerAlias).where(TETRIOPlayerAlias.alias.in_(unique)))
             deleted = result.rowcount
             await session.commit()
