@@ -7,7 +7,8 @@
     "saved": "エイリアスを登録しました。",
     "removed": "{alias} を削除しました。",
     "remove_many_summary": "別名を{deleted}件削除しました。",
-    "remove_many_missing": "見つからなかった別名：{aliases}",
+    "remove_many_deleted": "削除した別名（{deleted}件）：\n{aliases}",
+    "remove_many_missing": "見つからなかった別名：\n{aliases}",
     "empty": "このプレイヤーには共有エイリアスがありません。"
   },
   "interaction": {

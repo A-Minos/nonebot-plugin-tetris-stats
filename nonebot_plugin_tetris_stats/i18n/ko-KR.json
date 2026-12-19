@@ -7,7 +7,8 @@
     "saved": "별칭을 저장했습니다.",
     "removed": "{alias}을(를) 삭제했습니다.",
     "remove_many_summary": "별칭 {deleted}개를 삭제했습니다.",
-    "remove_many_missing": "찾을 수 없는 별칭: {aliases}",
+    "remove_many_deleted": "삭제한 별칭 ({deleted}개):\n{aliases}",
+    "remove_many_missing": "찾을 수 없는 별칭:\n{aliases}",
     "empty": "이 플레이어의 공용 별칭이 없습니다."
   },
   "interaction": {

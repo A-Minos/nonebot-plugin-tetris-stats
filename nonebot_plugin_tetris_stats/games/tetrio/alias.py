@@ -121,26 +121,33 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
             if not deleted:
                 raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await UniMessage(Lang.alias.removed(alias=alias)).finish()
-        summary = Lang.alias.remove_many_summary(deleted=len(deleted))
-        missing = [alias for alias in dict.fromkeys(aliases) if alias not in deleted]
-        if not missing:
-            await UniMessage.text(summary).finish()
-        await _finish_alias_reply(
-            event_session, len(missing), summary, Lang.alias.remove_many_missing(aliases=', '.join(missing))
-        )
+        names = dict.fromkeys(aliases)
+        removed = [alias for alias in names if alias in deleted]
+        missing = [alias for alias in names if alias not in deleted]
+        parts = [
+            Lang.alias.remove_many_deleted(deleted=len(removed), aliases=alias_bullets(removed))
+            if removed
+            else Lang.alias.remove_many_summary(deleted=0)
+        ]
+        if missing:
+            parts.append(Lang.alias.remove_many_missing(aliases=alias_bullets(missing)))
+        await finish_alias_reply(event_session, len(names), '\n'.join(parts))
 
 
-async def _finish_alias_reply(event_session: Uninfo, item_count: int, *parts: str) -> NoReturn:
-    text = '\n'.join(parts)
+def alias_bullets(aliases: list[str]) -> str:
+    return '\n'.join(f'- {alias}' for alias in aliases)
+
+
+async def finish_alias_reply(event_session: Uninfo, item_count: int, text: str) -> NoReturn:
     if (
         event_session.scene.is_group
         and event_session.adapter in (SupportAdapter.onebot11, SupportAdapter.milky)
         and (item_count > 10 or len(text) > 500)  # noqa: PLR2004
     ):
         with suppress(ApiNotAvailable, SerializeFailed):
-            await UniMessage.reference(
-                *(CustomNode(event_session.self_id, 'Tetris Stats', UniMessage.text(part)) for part in parts)
-            ).finish(fallback=False)
+            await UniMessage.reference(CustomNode(event_session.self_id, 'Tetris Stats', UniMessage.text(text))).finish(
+                fallback=False
+            )
     await UniMessage.text(text).finish()
 
 
@@ -156,4 +163,4 @@ async def _(player: PlayerDep, event_session: Uninfo):
         async with get_session() as session:
             aliases = (await session.scalars(select(TETRIOPlayerAlias.alias).where(TETRIOPlayerAlias.uid == uid))).all()
         text = '\n'.join(aliases) if aliases else Lang.alias.empty()
-        await _finish_alias_reply(event_session, len(aliases), text)
+        await finish_alias_reply(event_session, len(aliases), text)

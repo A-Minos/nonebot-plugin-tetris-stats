@@ -7,7 +7,8 @@
     "saved": "Se guardó el alias.",
     "removed": "Se eliminó {alias}.",
     "remove_many_summary": "Alias eliminados: {deleted}.",
-    "remove_many_missing": "No encontrados: {aliases}",
+    "remove_many_deleted": "Alias eliminados ({deleted}):\n{aliases}",
+    "remove_many_missing": "No encontrados:\n{aliases}",
     "empty": "Este jugador no tiene alias compartidos."
   },
   "interaction": {

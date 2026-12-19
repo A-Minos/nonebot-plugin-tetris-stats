@@ -50,9 +50,12 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(other, f'{command} {payload}') == '你没有执行此命令的权限'
     assert set(targets) | set(keep) <= await active_aliases()
 
-    assert await command_replies(manager, f'{command} {payload}') == [f'已删除 4 个别名。\n未找到：{absent}']
+    deleted_list = '\n'.join(f'- {alias}' for alias in targets)
+    assert await command_replies(manager, f'{command} {payload}') == [
+        f'已删除 4 个别名：\n{deleted_list}\n未找到：\n- {absent}',
+    ]
     assert await command_replies(manager, f'{command} absent-b absent-a absent-b') == [
-        '已删除 0 个别名。\n未找到：absent-b, absent-a',
+        '已删除 0 个别名。\n未找到：\n- absent-b\n- absent-a',
     ]
     actual = await active_aliases()
     assert not set(targets) & actual
@@ -61,7 +64,7 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '已删除 两 个空格。'
     assert '两 个空格' not in await active_aliases()
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '没有名为 两 个空格 的共用别名。'
-    assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 个别名。'
+    assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 个别名：\n- 一个别名'
 
 
 async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', monkeypatch: pytest.MonkeyPatch) -> None:
@@ -83,7 +86,11 @@ async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', mon
             session.add_all(TETRIOPlayerAlias(alias=f'extra-{n}', uid=UID) for n in range(101))
             session.add(TETRIOPlayerAlias(alias='batch-target', uid=UID))
         extras = ' '.join(f'extra-{n}' for n in range(101))
-        assert await command_sender(manager, f'ioalias remove batch-target {extras}') == '已删除 102 个别名。'
+        deleted_list = '\n'.join(['- batch-target', *(f'- extra-{n}' for n in range(101))])
+        assert (
+            await command_sender(manager, f'ioalias remove batch-target {extras}')
+            == f'已删除 102 个别名：\n{deleted_list}'
+        )
         async with sessions() as session:
             assert await session.get(TETRIOPlayerAlias, 'batch-target') is None
     finally:
@@ -92,17 +99,19 @@ async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', mon
 
 @pytest.mark.usefixtures('tetrio_command_database', 'mock_reactions')
 @pytest.mark.parametrize(
-    ('missing', 'reject_forward', 'folded'),
+    ('targets', 'missing', 'reject_forward', 'folded'),
     [
-        ([], False, False),
-        (['short-missing'], False, False),
-        ([f'missing-{n}' for n in range(11)], False, True),
-        (['别名🙂' * 180], False, True),
-        (['别名🙂' * 180], True, True),
+        (['receipt-a', 'receipt-b'], [], False, False),
+        ([f'receipt-{n}' for n in range(11)], [], False, True),
+        ([f'receipt-{n}' for n in range(6)], [f'missing-{n}' for n in range(5)], False, True),
+        (['receipt-a', 'receipt-b'], ['short-missing'], False, False),
+        (['receipt-a', 'receipt-b'], [f'missing-{n}' for n in range(11)], False, True),
+        (['receipt-a', 'receipt-b'], ['别名🙂' * 180], False, True),
+        (['receipt-a', 'receipt-b'], ['别名🙂' * 180], True, True),
     ],
 )
 async def test_bulk_remove_sends_one_receipt(
-    monkeypatch: pytest.MonkeyPatch, missing: list[str], *, reject_forward: bool, folded: bool
+    monkeypatch: pytest.MonkeyPatch, targets: list[str], missing: list[str], *, reject_forward: bool, folded: bool
 ) -> None:
     from nonebot.adapters.onebot.v11 import Bot, Message, MessageSegment
     from nonebot.adapters.onebot.v11.exception import ApiNotAvailable
@@ -115,7 +124,6 @@ async def test_bulk_remove_sends_one_receipt(
 
     manager = 37225
     await allow_alias_management(manager)
-    targets = ['receipt-target-a', 'receipt-target-b']
     async with get_session() as session:
         session.add_all(TETRIOPlayerAlias(alias=alias, uid=UID) for alias in targets)
         await session.commit()
@@ -128,7 +136,7 @@ async def test_bulk_remove_sends_one_receipt(
             return await query.call_api(api, **data)
         nodes = data['messages']
         assert isinstance(nodes, Message)
-        assert [node.type for node in nodes] == ['node', 'node']
+        assert [node.type for node in nodes] == ['node']
         forwarded.append([node.data['content'] for node in nodes])
         if reject_forward:
             raise ApiNotAvailable
@@ -143,8 +151,8 @@ async def test_bulk_remove_sends_one_receipt(
     finally:
         lang.select(previous)
 
-    parts = ['已删除 2 个别名。']
+    parts = [f'已删除 {len(targets)} 个别名：\n' + '\n'.join(f'- {alias}' for alias in targets)]
     if missing:
-        parts.append('未找到：' + ', '.join(missing))
-    assert forwarded == ([[Message(MessageSegment.text(part)) for part in parts]] if folded else [])
+        parts.append('未找到：\n' + '\n'.join(f'- {alias}' for alias in missing))
+    assert forwarded == ([[Message(MessageSegment.text('\n'.join(parts)))]] if folded else [])
     assert query.replies == ([] if folded and not reject_forward else [Message(MessageSegment.text('\n'.join(parts)))])
