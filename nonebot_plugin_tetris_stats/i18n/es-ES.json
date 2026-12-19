@@ -6,7 +6,6 @@
     "reserved_character": "Los alias no pueden contener el signo ~.",
     "saved": "Se guardó el alias.",
     "removed": "Se eliminó {alias}.",
-    "remove_many_format": "Uso: ioalias remove primero \"alias con espacios\" (no se eliminará nada si la entrada es ambigua).",
     "remove_many_summary": "Eliminados: {deleted}; no encontrados: {missing}.",
     "empty": "Este jugador no tiene alias compartidos."
   },

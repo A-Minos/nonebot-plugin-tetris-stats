@@ -6,7 +6,6 @@
     "reserved_character": "別名不能包含 ~。",
     "saved": "已儲存別名。",
     "removed": "已刪除 {alias}。",
-    "remove_many_format": "用法：ioalias remove 別名一 \"含空格的別名\"（解析有歧義時不會刪除）。",
     "remove_many_summary": "已刪除 {deleted} 項，未找到 {missing} 項。",
     "empty": "該玩家沒有共用別名。"
   },

@@ -6,7 +6,6 @@
     "reserved_character": "エイリアスには ~ を含められません。",
     "saved": "エイリアスを登録しました。",
     "removed": "{alias} を削除しました。",
-    "remove_many_format": "使い方：ioalias remove 別名1 \"空白を含む別名\"（入力が曖昧な場合は削除しません）。",
     "remove_many_summary": "{deleted} 件削除しました。見つからなかった別名は {missing} 件です。",
     "empty": "このプレイヤーには共有エイリアスがありません。"
   },

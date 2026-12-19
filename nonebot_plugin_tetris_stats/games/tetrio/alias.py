@@ -1,5 +1,4 @@
 from contextlib import suppress
-from shlex import split
 from typing import Annotated, TypeAlias
 
 from arclet.alconna import Arg, Field, MultiVar
@@ -7,7 +6,7 @@ from nonebot.adapters import Bot
 from nonebot.exception import ApiNotAvailable
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import At, CustomNode, SerializeFailed, Text, UniMessage, UniMsg, message_reaction
+from nonebot_plugin_alconna.uniseg import At, CustomNode, SerializeFailed, UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import SupportAdapter, Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -102,25 +101,9 @@ async def _(alias: str, account: Player, event_session: Uninfo):
         await UniMessage(Lang.alias.saved()).finish()
 
 
-def _validate_bulk_aliases(message: UniMessage, aliases: tuple[str, ...]) -> None:
-    # MultiVar 会丢掉部分引号和空白。有歧义时整批都不删。
-    if not all(isinstance(segment, Text) for segment in message):
-        raise MessageFormatError(Lang.alias.remove_many_format)
-    try:
-        tokens = split(message.extract_plain_text())
-        start = tokens.index('remove') + 1
-        for alias in aliases:
-            alias.encode('utf-8')
-    except ValueError as error:
-        raise MessageFormatError(Lang.alias.remove_many_format) from error
-    if not aliases or tuple(tokens[start:]) != aliases or any(not alias or '\x00' in alias for alias in aliases):
-        raise MessageFormatError(Lang.alias.remove_many_format)
-
-
 @assign('TETRIO.alias.remove', default_available=False)
-async def _(aliases: tuple[str, ...], message: UniMsg, event_session: Uninfo):
-    _validate_bulk_aliases(message, aliases)
-    unique = set(aliases)
+async def _(aliases: tuple[str, ...], event_session: Uninfo):
+    unique = dict.fromkeys(aliases)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -129,15 +112,26 @@ async def _(aliases: tuple[str, ...], message: UniMsg, event_session: Uninfo):
     ):
         async with get_session() as session:
             connection = await session.connection(bind_arguments={'mapper': TETRIOPlayerAlias})
-            result = await connection.execute(delete(TETRIOPlayerAlias).where(TETRIOPlayerAlias.alias.in_(unique)))
-            deleted = result.rowcount
+            deleted = set(
+                await connection.scalars(
+                    delete(TETRIOPlayerAlias)
+                    .where(TETRIOPlayerAlias.alias.in_(unique))
+                    .returning(TETRIOPlayerAlias.alias)
+                )
+            )
             await session.commit()
         if len(aliases) == 1:
             (alias,) = aliases
             if not deleted:
                 raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await UniMessage(Lang.alias.removed(alias=alias)).finish()
-        await UniMessage(Lang.alias.remove_many_summary(deleted=deleted, missing=len(unique) - deleted)).finish()
+        missing = [alias for alias in unique if alias not in deleted]
+        text = Lang.alias.remove_many_summary(deleted=len(deleted), missing=len(missing))
+        if missing:
+            preview_width = 40
+            names = [repr(alias if len(alias) <= preview_width else alias[:preview_width] + '…') for alias in missing]
+            text += '\n' + ', '.join(names)
+        await UniMessage.text(text).finish()
 
 
 @assign('TETRIO.alias.list')
