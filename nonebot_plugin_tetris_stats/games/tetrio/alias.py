@@ -20,7 +20,7 @@ from ...utils.exception import MessageFormatError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
-from .exception import AliasConflictError, AliasNotFoundError
+from .exception import AliasConflictError
 from .models import TETRIOPlayerAlias
 
 
@@ -116,18 +116,14 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
                 deleted.add(entry.alias)
                 await session.delete(entry)
             await session.commit()
-        if len(aliases) == 1 and not deleted:
-            raise AliasNotFoundError(Lang.alias.not_found, alias=aliases[0])
-        if len(aliases) == 1:
+        if len(aliases) == 1 and deleted:
             await UniMessage(Lang.alias.removed(alias=aliases[0])).finish()
         names = dict.fromkeys(aliases)
         removed = [alias for alias in names if alias in deleted]
         missing = [alias for alias in names if alias not in deleted]
-        parts = [
-            Lang.alias.remove_many_deleted(deleted=len(removed), aliases=alias_bullets(removed))
-            if removed
-            else Lang.alias.remove_many_summary(deleted=0)
-        ]
+        parts = []
+        if removed:
+            parts.append(Lang.alias.remove_many_deleted(deleted=len(removed), aliases=alias_bullets(removed)))
         if missing:
             parts.append(Lang.alias.remove_many_missing(aliases=alias_bullets(missing)))
         await finish_alias_reply(event_session, len(names), '\n'.join(parts))

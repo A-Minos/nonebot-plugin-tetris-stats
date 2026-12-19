@@ -55,7 +55,7 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
         f'已删除 4 个别名：\n{deleted_list}\n未找到：\n- {absent}',
     ]
     assert await command_replies(manager, f'{command} absent-b absent-a absent-b') == [
-        '已删除 0 个别名。\n未找到：\n- absent-b\n- absent-a',
+        '未找到：\n- absent-b\n- absent-a',
     ]
     actual = await active_aliases()
     assert not set(targets) & actual
@@ -63,7 +63,7 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
 
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '已删除 两 个空格。'
     assert '两 个空格' not in await active_aliases()
-    assert await command_sender(manager, 'ioalias remove "两 个空格"') == '没有名为 两 个空格 的共用别名。'
+    assert await command_sender(manager, 'ioalias remove "两 个空格"') == '未找到：\n- 两 个空格'
     assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 个别名：\n- 一个别名'
 
 

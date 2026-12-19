@@ -8,7 +8,6 @@
     "list_usage": "Usage: ioalias list <TETR.IO username or alias>",
     "saved": "Alias saved.",
     "removed": "Removed {alias}.",
-    "remove_many_summary": "Aliases removed: {deleted}.",
     "remove_many_deleted": "Aliases removed ({deleted}):\n{aliases}",
     "remove_many_missing": "Not found:\n{aliases}",
     "empty": "This player has no shared aliases."
