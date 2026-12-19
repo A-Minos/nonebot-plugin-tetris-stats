@@ -256,6 +256,12 @@ async def test_alias_commands_record_only_the_action(command_sender: 'Sender', t
         ]
 
 
+async def test_get_player_normalizes_username() -> None:
+    from nonebot_plugin_tetris_stats.games.tetrio import get_player  # noqa: PLC0415
+
+    assert get_player('MiXeD_Name').user_name == 'mixed_name'
+
+
 @pytest.mark.parametrize('target', [OTHER_UID, 'regular_player'])
 async def test_direct_iostats_targets_need_no_alias(
     command_sender: 'Sender', tetrio_http: 'Responses', target: str

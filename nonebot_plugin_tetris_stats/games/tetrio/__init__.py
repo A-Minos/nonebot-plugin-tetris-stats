@@ -9,11 +9,11 @@ from .constant import USER_ID, USER_NAME
 
 
 def get_player(user_id_or_name: str) -> Player:
-    uid = user_id_or_name.lower()
-    if USER_ID.match(uid):
-        return Player(user_id=uid, trust=True)
+    account = user_id_or_name.lower()
+    if USER_ID.match(account):
+        return Player(user_id=account, trust=True)
     if USER_NAME.match(user_id_or_name):
-        return Player(user_name=user_id_or_name, trust=True)
+        return Player(user_name=account, trust=True)
     raise MessageFormatError(Lang.error.MessageFormatError.TETR_IO)
 
 
