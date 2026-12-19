@@ -49,7 +49,7 @@ async def test_manage_group_by_uid(command_sender: 'Sender', tetrio_http: 'Respo
     target = '"示例 小组"'
     padded = '" 示例 小组 "'
     for invalid in ('"   "', '"hidden\ncharacter"'):
-        assert '组名不能为空\uFF0C且只能包含可显示字符。' in await command_sender(manager, f'iogroup create {invalid}')
+        assert '组名不能为空\uff0c且只能包含可显示字符。' in await command_sender(manager, f'iogroup create {invalid}')
     long_name = 'x' * 65
     assert await command_sender(manager, f'iogroup create {long_name}') == f'已创建玩家分组 {long_name}。'
     assert await command_sender(manager, f'iogroup delete {long_name}') == f'已删除玩家分组 {long_name}。'
