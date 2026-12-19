@@ -12,6 +12,7 @@
         "saved",
         "removed",
         "remove_many_summary",
+        "remove_many_missing",
         "empty"
       ]
     },

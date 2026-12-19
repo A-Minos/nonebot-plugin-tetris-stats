@@ -103,7 +103,6 @@ async def _(alias: str, account: Player, event_session: Uninfo):
 
 @assign('TETRIO.alias.remove', default_available=False)
 async def _(aliases: tuple[str, ...], event_session: Uninfo):
-    unique = dict.fromkeys(aliases)
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -111,7 +110,7 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
         command_args=['remove'],
     ):
         async with get_session() as session:
-            entries = await session.scalars(select(TETRIOPlayerAlias).where(TETRIOPlayerAlias.alias.in_(unique)))
+            entries = await session.scalars(select(TETRIOPlayerAlias).where(TETRIOPlayerAlias.alias.in_(aliases)))
             deleted = set()
             for entry in entries:
                 deleted.add(entry.alias)
@@ -122,12 +121,15 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
             if not deleted:
                 raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await UniMessage(Lang.alias.removed(alias=alias)).finish()
-        missing = [alias for alias in unique if alias not in deleted]
-        text = Lang.alias.remove_many_summary(deleted=len(deleted), missing=len(missing))
+        text = Lang.alias.remove_many_summary(deleted=len(deleted))
+        preview_width = 40
+        missing = [
+            repr(alias if len(alias) <= preview_width else alias[:preview_width] + '…')
+            for alias in dict.fromkeys(aliases)
+            if alias not in deleted
+        ]
         if missing:
-            preview_width = 40
-            names = [repr(alias if len(alias) <= preview_width else alias[:preview_width] + '…') for alias in missing]
-            text += '\n' + ', '.join(names)
+            text += '\n' + Lang.alias.remove_many_missing(aliases=', '.join(missing))
         await UniMessage.text(text).finish()
 
 

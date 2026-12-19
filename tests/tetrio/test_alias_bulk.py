@@ -50,7 +50,10 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(other, f'{command} {payload}') == '你没有执行此命令的权限'
     assert set(targets) | set(keep) <= await active_aliases()
 
-    assert await command_sender(manager, f'{command} {payload}') == f'已删除 4 项，未找到 1 项。\n{absent[:40] + "…"!r}'
+    assert await command_sender(manager, f'{command} {payload}') == f'已删除 4 个别名。\n未找到：{absent[:40] + "…"!r}'
+    assert await command_sender(manager, f'{command} absent-b absent-a absent-b') == (
+        "已删除 0 个别名。\n未找到：'absent-b', 'absent-a'"
+    )
     actual = await active_aliases()
     assert not set(targets) & actual
     assert set(keep) <= actual
@@ -58,7 +61,7 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '已删除 两 个空格。'
     assert '两 个空格' not in await active_aliases()
     assert await command_sender(manager, 'ioalias remove "两 个空格"') == '没有名为 两 个空格 的共用别名。'
-    assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 项，未找到 0 项。'
+    assert await command_sender(manager, 'ioalias remove "一个别名" "一个别名"') == '已删除 1 个别名。'
 
 
 async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', monkeypatch: pytest.MonkeyPatch) -> None:
@@ -80,7 +83,7 @@ async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', mon
             session.add_all(TETRIOPlayerAlias(alias=f'extra-{n}', uid=UID) for n in range(101))
             session.add(TETRIOPlayerAlias(alias='batch-target', uid=UID))
         extras = ' '.join(f'extra-{n}' for n in range(101))
-        assert await command_sender(manager, f'ioalias remove batch-target {extras}') == '已删除 102 项，未找到 0 项。'
+        assert await command_sender(manager, f'ioalias remove batch-target {extras}') == '已删除 102 个别名。'
         async with sessions() as session:
             assert await session.get(TETRIOPlayerAlias, 'batch-target') is None
     finally:

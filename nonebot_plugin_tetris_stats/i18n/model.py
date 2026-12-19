@@ -13,6 +13,7 @@ class Alias:
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
     remove_many_summary: LangItem = LangItem('alias', 'remove_many_summary')
+    remove_many_missing: LangItem = LangItem('alias', 'remove_many_missing')
     empty: LangItem = LangItem('alias', 'empty')
 
 

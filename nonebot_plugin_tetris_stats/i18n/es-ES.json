@@ -6,7 +6,8 @@
     "reserved_character": "Los alias no pueden contener el signo ~.",
     "saved": "Se guardó el alias.",
     "removed": "Se eliminó {alias}.",
-    "remove_many_summary": "Eliminados: {deleted}; no encontrados: {missing}.",
+    "remove_many_summary": "Alias eliminados: {deleted}.",
+    "remove_many_missing": "No encontrados: {aliases}",
     "empty": "Este jugador no tiene alias compartidos."
   },
   "interaction": {
