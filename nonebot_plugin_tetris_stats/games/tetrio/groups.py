@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from arclet.alconna import Arg
+from nepattern import BasePattern, MatchMode
 from nonebot_plugin_alconna import Args, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -22,6 +23,16 @@ PAGE_SIZE = 25
 MAX_NAME_LENGTH = 64
 
 
+def normalize_group_name(name: str) -> str:
+    name = name.strip()
+    if not 1 <= len(name) <= MAX_NAME_LENGTH or not name.isprintable():
+        raise ValueError(Lang.player_group.invalid_name())
+    return name
+
+
+group_name = BasePattern(mode=MatchMode.VALUE_OPERATE, origin=str, converter=lambda _, name: normalize_group_name(name))
+
+
 def group_account(account: str) -> Player:
     return get_player(account.lower())
 
@@ -32,7 +43,7 @@ command.add(
         Subcommand('list', help_text=Lang.command.tetrio.group.list.description.cast()),
         Subcommand(
             'show',
-            Args(Arg('name', str)),
+            Args(Arg('name', group_name)),
             Option(
                 '--page',
                 Args['page', Annotated[int, lambda x: x >= 1]],
@@ -40,16 +51,24 @@ command.add(
             ),
             help_text=Lang.command.tetrio.group.show.description.cast(),
         ),
-        Subcommand('create', Args(Arg('name', str)), help_text=Lang.command.tetrio.group.create.description.cast()),
-        Subcommand('delete', Args(Arg('name', str)), help_text=Lang.command.tetrio.group.delete.description.cast()),
+        Subcommand(
+            'create',
+            Args(Arg('name', group_name)),
+            help_text=Lang.command.tetrio.group.create.description.cast(),
+        ),
+        Subcommand(
+            'delete',
+            Args(Arg('name', group_name)),
+            help_text=Lang.command.tetrio.group.delete.description.cast(),
+        ),
         Subcommand(
             'add',
-            Args(Arg('name', str), Arg('account', group_account)),
+            Args(Arg('name', group_name), Arg('account', group_account)),
             help_text=Lang.command.tetrio.group.add.description.cast(),
         ),
         Subcommand(
             'remove',
-            Args(Arg('name', str), Arg('account', group_account)),
+            Args(Arg('name', group_name), Arg('account', group_account)),
             help_text=Lang.command.tetrio.group.remove.description.cast(),
         ),
         help_text=Lang.command.tetrio.group.description.cast(),
@@ -60,13 +79,6 @@ alc.shortcut(
     command='tstats TETR.IO group',
     humanized=Lang.command.tetrio.group.shortcut.cast(),
 )
-
-
-def normalize_group_name(name: str) -> str:
-    name = name.strip()
-    if not 1 <= len(name) <= MAX_NAME_LENGTH or not name.isprintable():
-        raise NeedCatchError(Lang.player_group.invalid_name)
-    return name
 
 
 async def require_group(session: AsyncSession, name: str, *, lock: bool = False) -> None:
@@ -104,7 +116,6 @@ async def group_members(session: AsyncSession, name: str) -> tuple[list[LeagueLi
 
 @assign('TETRIO.group.show')
 async def _(name: str, page: int = 1):
-    name = normalize_group_name(name)
     async with get_session() as session:
         ranked, missing = await group_members(session, name)
     total = len(ranked) + len(missing)
@@ -131,7 +142,6 @@ async def _(name: str, page: int = 1):
 
 @assign('TETRIO.group.create', default_available=False)
 async def _(name: str):
-    name = normalize_group_name(name)
     async with get_session() as session:
         session.add(TETRIOPlayerGroup(name=name))
         try:
@@ -146,7 +156,6 @@ async def _(name: str):
 
 @assign('TETRIO.group.delete', default_available=False)
 async def _(name: str):
-    name = normalize_group_name(name)
     async with get_session() as session:
         await require_group(session, name, lock=True)
         await session.execute(delete(TETRIOPlayerGroupMember).where(TETRIOPlayerGroupMember.name == name))
@@ -157,7 +166,6 @@ async def _(name: str):
 
 @assign('TETRIO.group.add', default_available=False)
 async def _(name: str, account: Player):
-    name = normalize_group_name(name)
     async with get_session() as session:
         await require_group(session, name)
     uid = (await account.user).ID
@@ -176,7 +184,6 @@ async def _(name: str, account: Player):
 
 @assign('TETRIO.group.remove', default_available=False)
 async def _(name: str, account: Player):
-    name = normalize_group_name(name)
     uid = account.user_id or (await account.user).ID
     async with get_session() as session:
         await require_group(session, name, lock=True)
