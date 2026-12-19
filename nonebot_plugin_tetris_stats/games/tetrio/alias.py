@@ -6,7 +6,7 @@ from nonebot.adapters import Bot
 from nonebot.exception import ApiNotAvailable
 from nonebot.params import Depends
 from nonebot_plugin_alconna import Args, Subcommand
-from nonebot_plugin_alconna.uniseg import At, CustomNode, Reference, SerializeFailed, UniMessage, message_reaction
+from nonebot_plugin_alconna.uniseg import At, CustomNode, SerializeFailed, UniMessage, message_reaction
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import SupportAdapter, Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -114,14 +114,6 @@ async def _(alias: str, event_session: Uninfo):
         await UniMessage(Lang.alias.removed(alias=alias)).finish()
 
 
-_FOLD_ALIAS_COUNT = 10
-_FOLD_ALIAS_CHARS = 500
-
-
-def _alias_forward(self_id: str, text: str) -> UniMessage:
-    return UniMessage(Reference(nodes=[CustomNode(self_id, 'Tetris Stats', UniMessage.text(text))]))
-
-
 @assign('TETRIO.alias.list')
 async def _(player: PlayerDep, event_session: Uninfo):
     async with trigger(
@@ -137,8 +129,10 @@ async def _(player: PlayerDep, event_session: Uninfo):
         if (
             event_session.scene.is_group
             and event_session.adapter in (SupportAdapter.onebot11, SupportAdapter.milky)
-            and (len(aliases) > _FOLD_ALIAS_COUNT or len(text) > _FOLD_ALIAS_CHARS)
+            and (len(aliases) > 10 or len(text) > 500)  # noqa: PLR2004
         ):
             with suppress(ApiNotAvailable, SerializeFailed):
-                await _alias_forward(event_session.self_id, text).finish(fallback=False)
+                await UniMessage.reference(
+                    CustomNode(event_session.self_id, 'Tetris Stats', UniMessage.text(text))
+                ).finish(fallback=False)
         await UniMessage.text(text).finish()

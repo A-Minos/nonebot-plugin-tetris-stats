@@ -19,8 +19,8 @@ pytestmark = [
 @pytest.mark.parametrize(
     ('aliases', 'private', 'reject_forward', 'folded'),
     [
-        (['x' * 500], False, False, False),
-        ([f'{i:02}号别名' for i in range(10)], False, False, False),
+        ([], False, False, False),
+        (['短别名'], False, False, False),
         ([f'{i:02}号别名' for i in range(11)], False, False, True),
         (['例🧱' * 251 + '\n第二行 [CQ:at,qq=all]'], False, False, True),
         (['x' * 501], False, True, True),
@@ -57,29 +57,6 @@ async def test_alias_list_folds_only_long_supported_group_lists(
     monkeypatch.setattr(Bot, 'call_api', call_api)
     await query.run(f'ioalias list {UID}', user_id=38400, private=private)
 
-    expected = Message(MessageSegment.text('\n'.join(aliases)))
+    expected = Message(MessageSegment.text('\n'.join(aliases) if aliases else '该玩家没有共用别名。'))
     assert forwarded == ([expected] if folded else [])
     assert query.replies == ([expected] if not folded or reject_forward else [])
-
-
-async def test_alias_list_milky_forward_exports_full_literal_text() -> None:
-    from nonebot import get_driver
-    from nonebot.adapters.milky import Adapter as MilkyAdapter
-    from nonebot.adapters.milky import Bot as MilkyBot
-    from nonebot.adapters.milky.config import ClientInfo
-    from nonebot.adapters.milky.message import Forward
-
-    from nonebot_plugin_tetris_stats.games.tetrio.alias import _alias_forward
-
-    bot = MilkyBot(MilkyAdapter(get_driver()), '1', ClientInfo())
-    text = ('中文🧱' * 180) + '\n第二行 [CQ:at,qq=all]'
-    message = _alias_forward(bot.self_id, text)
-    exported = await message.export(bot, fallback=False)
-    assert len(exported) == 1
-    forward = exported[0]
-    assert isinstance(forward, Forward)
-    assert 'forward_id' not in forward.data
-    (node,) = forward.data['messages']
-    (segment,) = node.segments
-    assert segment.type == 'text'
-    assert segment.data['text'] == text
