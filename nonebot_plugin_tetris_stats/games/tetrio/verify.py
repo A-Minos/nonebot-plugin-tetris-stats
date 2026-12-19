@@ -17,7 +17,7 @@ from ...i18n import Lang
 from ...utils.host import get_self_netloc
 from ...utils.image import get_avatar
 from ...utils.lang import get_lang
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.schemas.base import Avatar, People, TETRIOPeople
 from ...utils.render.schemas.bind import Bind
 from . import alc, assign, command
@@ -66,8 +66,8 @@ try:
                 verify=verify,
             )
             user, avatar_revision = await gather(player.user, player.avatar_revision)
-            await UniMessage.image(
-                raw=await render_image(
+            await screenshot_message(
+                await render_image(
                     Bind(
                         platform='TETR.IO',
                         type='success',

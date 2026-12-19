@@ -18,7 +18,7 @@ from ....utils.exception import CommandFailedError, RecordNotFoundError, Request
 from ....utils.host import get_self_netloc
 from ....utils.lang import get_lang
 from ....utils.metrics import get_metrics
-from ....utils.render import render_image
+from ....utils.render import render_image, screenshot_message
 from ....utils.render.schemas.base import Avatar
 from ....utils.render.schemas.v2.tetrio.record.base import Finesse, Max, Mini, RecordQuery, Tspins, User
 from ....utils.render.schemas.v2.tetrio.record.blitz import Record, Statistic
@@ -67,7 +67,7 @@ async def _(
         player = Player(user_id=bind.game_account, trust=True)
         await (
             (UniMessage.i18n(Lang.interaction.warning.unverified) if not bind.verify else UniMessage())
-            + UniMessage.image(raw=await make_blitz_image(player, record_type, index))
+            + screenshot_message(await make_blitz_image(player, record_type, index))
         ).finish()
 
 
@@ -86,7 +86,7 @@ async def _(
         + ([f'--type {record_type.value}'] if record_type is not None else [])
         + ([f'--index {index}'] if index is not None else []),
     ):
-        await UniMessage.image(raw=await make_blitz_image(player, record_type, index)).finish()
+        await screenshot_message(await make_blitz_image(player, record_type, index)).finish()
 
 
 async def make_blitz_image(

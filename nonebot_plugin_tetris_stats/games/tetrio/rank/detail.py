@@ -2,7 +2,7 @@ from zoneinfo import ZoneInfo
 
 from arclet.alconna import Arg
 from nonebot import get_driver
-from nonebot_plugin_alconna import Subcommand, UniMessage
+from nonebot_plugin_alconna import Subcommand
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -11,7 +11,7 @@ from ....db import trigger
 from ....i18n import Lang
 from ....utils.lang import get_lang
 from ....utils.metrics import get_metrics
-from ....utils.render import render_image
+from ....utils.render import render_image, screenshot_message
 from ....utils.render.schemas.v2.tetrio.rank.detail import Data, SpecialData
 from .. import assign
 from ..api.schemas.leaderboards.by import Entry
@@ -45,8 +45,8 @@ async def _(rank: ValidRank, event_session: Uninfo):
     ):
         async with get_session() as session:
             latest_data, compare_data = await get_latest_and_compare_snapshots(session)
-        await UniMessage.image(
-            raw=await make_image(
+        await screenshot_message(
+            await make_image(
                 rank,
                 latest_data,
                 compare_data,

@@ -1,6 +1,5 @@
 from secrets import choice
 
-from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import QryItrface, Uninfo
 from nonebot_plugin_uninfo import User as UninfoUser
@@ -12,7 +11,7 @@ from ...db import BindStatus, create_or_update_bind, trigger
 from ...i18n import Lang
 from ...utils.image import get_avatar
 from ...utils.lang import get_lang
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.schemas.base import People
 from ...utils.render.schemas.bind import Bind
 from . import assign
@@ -43,8 +42,8 @@ async def _(
             )
         user_info = await account.get_info()
         if bind_status in (BindStatus.SUCCESS, BindStatus.UPDATE):
-            await UniMessage.image(
-                raw=await render_image(
+            await screenshot_message(
+                await render_image(
                     Bind(
                         platform=GAME_TYPE,
                         type='unknown',

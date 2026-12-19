@@ -2,7 +2,6 @@ from typing import Annotated
 
 from arclet.alconna import Arg
 from nonebot_plugin_alconna import Args, Option, Subcommand
-from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -11,7 +10,7 @@ from ...db import trigger
 from ...i18n import Lang
 from ...utils.lang import get_lang
 from ...utils.metrics import get_metrics
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.schemas.v2.tetrio.user.list import Data, List, TetraLeague, User
 from .. import assign
 from . import command
@@ -97,8 +96,8 @@ async def _(  # noqa: PLR0913, PLR0917
                         country=country,
                     ),
                 )
-        await UniMessage.image(
-            raw=await render_image(
+        await screenshot_message(
+            await render_image(
                 List(
                     show_index=True,
                     data=[

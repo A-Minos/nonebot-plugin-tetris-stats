@@ -17,7 +17,7 @@ from ...i18n import Lang
 from ...utils.host import get_self_netloc
 from ...utils.image import get_avatar
 from ...utils.lang import get_lang
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.schemas.base import Avatar, People, TETRIOPeople
 from ...utils.render.schemas.bind import Bind
 from . import alc, assign, command
@@ -52,8 +52,8 @@ async def _(nb_user: User, event_session: Uninfo, interface: QryItrface):
         player = Player(user_id=bind.game_account, trust=True)
         user = await player.user
         netloc = get_self_netloc()
-        await UniMessage.image(
-            raw=await render_image(
+        await screenshot_message(
+            await render_image(
                 Bind(
                     platform='TETR.IO',
                     type='unbind',
