@@ -116,8 +116,6 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
                 deleted.add(entry.alias)
                 await session.delete(entry)
             await session.commit()
-        if len(aliases) == 1 and deleted:
-            await UniMessage(Lang.alias.removed(alias=aliases[0])).finish()
         names = dict.fromkeys(aliases)
         removed = [alias for alias in names if alias in deleted]
         missing = [alias for alias in names if alias not in deleted]
