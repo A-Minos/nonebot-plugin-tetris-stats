@@ -12,6 +12,8 @@ class Alias:
     list_usage: LangItem = LangItem('alias', 'list_usage')
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
+    remove_many_deleted: LangItem = LangItem('alias', 'remove_many_deleted')
+    remove_many_missing: LangItem = LangItem('alias', 'remove_many_missing')
     empty: LangItem = LangItem('alias', 'empty')
 
 

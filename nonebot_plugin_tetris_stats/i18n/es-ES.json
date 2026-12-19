@@ -6,6 +6,8 @@
     "reserved_character": "Los alias no pueden contener el signo ~.",
     "saved": "Se guardó el alias.",
     "removed": "Se eliminó {alias}.",
+    "remove_many_deleted": "Alias eliminados ({deleted}):\n{aliases}",
+    "remove_many_missing": "No encontrados:\n{aliases}",
     "empty": "Este jugador no tiene alias compartidos."
   },
   "interaction": {
@@ -125,7 +127,7 @@
           "description": "Guardar un alias mediante el nombre de usuario o UID de TETR.IO"
         },
         "remove": {
-          "description": "Eliminar un alias de jugador"
+          "description": "Eliminar alias por coincidencia exacta; escribe entre comillas los que contengan espacios"
         },
         "list": {
           "description": "Listar los alias compartidos de un jugador por alias, nombre de usuario o UID de TETR.IO; antepón ~ para omitir la búsqueda por alias"

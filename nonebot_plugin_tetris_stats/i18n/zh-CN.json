@@ -8,6 +8,8 @@
     "list_usage": "用法：ioalias list <TETR.IO 用户名或别名>",
     "saved": "已保存别名。",
     "removed": "已删除 {alias}。",
+    "remove_many_deleted": "已删除 {deleted} 个别名：\n{aliases}",
+    "remove_many_missing": "未找到：\n{aliases}",
     "empty": "该玩家没有共用别名。"
   },
   "interaction": {
@@ -136,7 +138,7 @@
           "description": "用 TETR.IO 用户名或 UID 保存玩家别名"
         },
         "remove": {
-          "description": "删除玩家别名"
+          "description": "按完整名称删除玩家别名，含空格时加引号"
         },
         "list": {
           "description": "按别名、TETR.IO 用户名或 UID 列出玩家的共用别名；加 ~ 前缀可跳过别名"

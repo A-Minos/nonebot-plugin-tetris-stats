@@ -37,6 +37,7 @@ UID = '123456789abcdef012345678'
 OTHER_UID = '0123456789abcdef01234567'
 UNRANKED_UID = 'abcdef0123456789abcdef01'
 MESSAGES = count(20000)
+REMOVED = '已删除 1 个别名：\n- {alias}'  # noqa: RUF001
 
 
 def success(username: str, uid: str) -> Response:
@@ -200,25 +201,25 @@ async def test_alias_command_lifecycle(
         'second',
         OTHER_UID,
     }
-    assert await command_sender(manager, f'ioalias remove {OTHER_UID}') == f'已删除 {OTHER_UID}。'
+    assert await command_sender(manager, f'ioalias remove {OTHER_UID}') == REMOVED.format(alias=OTHER_UID)
     assert await command_sender(manager, 'ioalias add 我 renamed') == '已保存别名。'
     assert await command_sender(other, 'iostats 我 --template v2') == '未找到绑定信息'
     assert set((await command_sender(manager, 'ioalias list 我')).splitlines()) == {'dtg', 'second', '我'}
-    assert await command_sender(manager, 'ioalias remove 我') == '已删除 我。'
+    assert await command_sender(manager, 'ioalias remove 我') == REMOVED.format(alias='我')
     assert await command_sender(other, 'ioalias remove DTG') == denied
     await allow_alias_management(other)
     assert await command_sender(other, 'ioalias add dtg otherplayer') == (
         'dtg 已绑定其他玩家。要更换目标，请先删除这个别名。'  # noqa: RUF001
     )
     assert await command_replies(manager, 'iostats dtg --template v2') == [UID]
-    assert await command_sender(other, 'io alias remove dtg') == '已删除 dtg。'
+    assert await command_sender(other, 'io alias remove dtg') == REMOVED.format(alias='dtg')
     assert await command_sender(manager, 'iostats dtg --template v2') == OTHER_UID
     assert await command_replies(manager, 'iostats DTG --template v2') == [OTHER_UID]
-    assert await command_sender(other, 'ioalias remove DTG') == '已删除 DTG。'
+    assert await command_sender(other, 'ioalias remove DTG') == REMOVED.format(alias='DTG')
     assert await command_sender(other, 'ioalias add dtg otherplayer') == saved
     assert await command_replies(manager, 'iostats dtg --template v2') == [OTHER_UID]
     assert await command_replies(other, 'iostats second --template v2') == [UID]
-    assert await command_sender(other, 'ioalias remove second') == '已删除 second。'
+    assert await command_sender(other, 'ioalias remove second') == REMOVED.format(alias='second')
     async with get_session() as session:
         stored = await session.get(TETRIOPlayerAlias, 'dtg')
         assert stored is not None and stored.uid == OTHER_UID
@@ -239,7 +240,7 @@ async def test_alias_commands_record_only_the_action(command_sender: 'Sender', t
     assert await command_sender(manager, 'ioalias add 统计测试 renamed') == '已保存别名。'
     assert '统计测试' in (await command_sender(manager, f'ioalias list {UID}')).splitlines()
     await allow_alias_management(manager)
-    assert await command_sender(manager, 'ioalias remove 统计测试') == '已删除 统计测试。'
+    assert await command_sender(manager, 'ioalias remove 统计测试') == REMOVED.format(alias='统计测试')
 
     async with get_session() as session:
         triggers = await session.scalars(
@@ -307,7 +308,7 @@ async def test_aliases_outside_username_format(
     tetrio_http[f'/api/users/{UID}'] = success('renamed', UID)
     assert await command_sender(manager, f'ioalias add {alias} renamed') == '已保存别名。'
     assert await command_replies(manager, f'iostats {alias} --template v2') == [UID]
-    assert await command_sender(manager, f'ioalias remove {alias}') == f'已删除 {alias}。'
+    assert await command_sender(manager, f'ioalias remove {alias}') == REMOVED.format(alias=alias)
     assert await command_sender(manager, f'iostats {alias} --template v2') == '用户名/ID不合法'
 
 

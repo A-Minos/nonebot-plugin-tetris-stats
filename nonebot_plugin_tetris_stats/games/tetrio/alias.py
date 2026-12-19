@@ -1,7 +1,7 @@
 from contextlib import suppress
-from typing import Annotated, TypeAlias
+from typing import Annotated, NoReturn, TypeAlias
 
-from arclet.alconna import Arg, Field
+from arclet.alconna import Arg, Field, MultiVar
 from nonebot.adapters import Bot
 from nonebot.exception import ApiNotAvailable
 from nonebot.params import Depends
@@ -20,7 +20,7 @@ from ...utils.exception import MessageFormatError
 from . import alc, assign, command, get_player
 from .api import Player
 from .constant import GAME_TYPE
-from .exception import AliasConflictError, AliasNotFoundError
+from .exception import AliasConflictError
 from .models import TETRIOPlayerAlias
 
 
@@ -55,7 +55,11 @@ command.add(
             ),
             help_text=Lang.command.tetrio.alias.add.description.cast(),
         ),
-        Subcommand('remove', Args(Arg('alias', str)), help_text=Lang.command.tetrio.alias.remove.description.cast()),
+        Subcommand(
+            'remove',
+            Args(Arg('aliases', MultiVar(str, '+'))),
+            help_text=Lang.command.tetrio.alias.remove.description.cast(),
+        ),
         Subcommand(
             'list',
             Args(Arg('who', str, Field(missing_tips=Lang.alias.list_usage))),
@@ -98,7 +102,7 @@ async def _(alias: str, account: Player, event_session: Uninfo):
 
 
 @assign('TETRIO.alias.remove', default_available=False)
-async def _(alias: str, event_session: Uninfo):
+async def _(aliases: tuple[str, ...], event_session: Uninfo):
     async with trigger(
         session_persist_id=await get_session_persist_id(event_session),
         game_platform=GAME_TYPE,
@@ -106,12 +110,38 @@ async def _(alias: str, event_session: Uninfo):
         command_args=['remove'],
     ):
         async with get_session() as session:
-            entry = await session.get(TETRIOPlayerAlias, alias)
-            if entry is None:
-                raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
-            await session.delete(entry)
+            entries = await session.scalars(select(TETRIOPlayerAlias).where(TETRIOPlayerAlias.alias.in_(aliases)))
+            deleted = set()
+            for entry in entries:
+                deleted.add(entry.alias)
+                await session.delete(entry)
             await session.commit()
-        await UniMessage(Lang.alias.removed(alias=alias)).finish()
+        names = dict.fromkeys(aliases)
+        removed = [alias for alias in names if alias in deleted]
+        missing = [alias for alias in names if alias not in deleted]
+        parts = []
+        if removed:
+            parts.append(Lang.alias.remove_many_deleted(deleted=len(removed), aliases=alias_bullets(removed)))
+        if missing:
+            parts.append(Lang.alias.remove_many_missing(aliases=alias_bullets(missing)))
+        await finish_alias_reply(event_session, len(names), '\n'.join(parts))
+
+
+def alias_bullets(aliases: list[str]) -> str:
+    return '\n'.join(f'- {alias}' for alias in aliases)
+
+
+async def finish_alias_reply(event_session: Uninfo, item_count: int, text: str) -> NoReturn:
+    if (
+        event_session.scene.is_group
+        and event_session.adapter in (SupportAdapter.onebot11, SupportAdapter.milky)
+        and (item_count > 10 or len(text) > 500)  # noqa: PLR2004
+    ):
+        with suppress(ApiNotAvailable, SerializeFailed):
+            await UniMessage.reference(CustomNode(event_session.self_id, 'Tetris Stats', UniMessage.text(text))).finish(
+                fallback=False
+            )
+    await UniMessage.text(text).finish()
 
 
 @assign('TETRIO.alias.list')
@@ -126,13 +156,4 @@ async def _(player: PlayerDep, event_session: Uninfo):
         async with get_session() as session:
             aliases = (await session.scalars(select(TETRIOPlayerAlias.alias).where(TETRIOPlayerAlias.uid == uid))).all()
         text = '\n'.join(aliases) if aliases else Lang.alias.empty()
-        if (
-            event_session.scene.is_group
-            and event_session.adapter in (SupportAdapter.onebot11, SupportAdapter.milky)
-            and (len(aliases) > 10 or len(text) > 500)  # noqa: PLR2004
-        ):
-            with suppress(ApiNotAvailable, SerializeFailed):
-                await UniMessage.reference(
-                    CustomNode(event_session.self_id, 'Tetris Stats', UniMessage.text(text))
-                ).finish(fallback=False)
-        await UniMessage.text(text).finish()
+        await finish_alias_reply(event_session, len(aliases), text)

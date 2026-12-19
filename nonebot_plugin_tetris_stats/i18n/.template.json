@@ -11,6 +11,8 @@
         "list_usage",
         "saved",
         "removed",
+        "remove_many_deleted",
+        "remove_many_missing",
         "empty"
       ]
     },
