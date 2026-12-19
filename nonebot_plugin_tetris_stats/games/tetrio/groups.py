@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from arclet.alconna import Arg
-from nepattern import BasePattern, MatchMode
+from nepattern import BasePattern, MatchMode  # type: ignore[import-untyped]
 from nonebot_plugin_alconna import Args, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -20,12 +20,11 @@ from .models import TETRIOPlayerGroup, TETRIOPlayerGroupMember
 from .rank.snapshot import LeagueListEntry, get_league_entries
 
 PAGE_SIZE = 25
-MAX_NAME_LENGTH = 64
 
 
 def normalize_group_name(name: str) -> str:
     name = name.strip()
-    if not 1 <= len(name) <= MAX_NAME_LENGTH or not name.isprintable():
+    if not name or not name.isprintable():
         raise ValueError(Lang.player_group.invalid_name())
     return name
 

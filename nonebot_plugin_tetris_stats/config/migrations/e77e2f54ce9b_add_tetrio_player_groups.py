@@ -19,11 +19,11 @@ def upgrade(name: str = '') -> None:
         return
     op.create_table(
         'nb_t_io_group',
-        sa.Column('name', sa.String(64), primary_key=True),
+        sa.Column('name', sa.Text(), primary_key=True),
     )
     op.create_table(
         'nb_t_io_group_member',
-        sa.Column('name', sa.String(64), sa.ForeignKey('nb_t_io_group.name', ondelete='CASCADE'), primary_key=True),
+        sa.Column('name', sa.Text(), sa.ForeignKey('nb_t_io_group.name', ondelete='CASCADE'), primary_key=True),
         sa.Column('uid', sa.String(24), primary_key=True),
     )
 

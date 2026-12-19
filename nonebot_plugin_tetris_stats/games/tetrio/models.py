@@ -22,7 +22,7 @@ class TETRIOPlayerAlias(MappedAsDataclass, Model):
 class TETRIOPlayerGroup(MappedAsDataclass, Model):
     __tablename__ = 'nb_t_io_group'
 
-    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
 
 
 class TETRIOPlayerGroupMember(MappedAsDataclass, Model):
