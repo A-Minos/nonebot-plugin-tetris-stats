@@ -6,6 +6,8 @@
     "reserved_character": "별칭에는 ~를 포함할 수 없습니다.",
     "saved": "별칭을 저장했습니다.",
     "removed": "{alias}을(를) 삭제했습니다.",
+    "remove_many_format": "사용법: ioalias remove 별칭1 \"공백이 있는 별칭\" (입력이 모호하면 삭제하지 않습니다).",
+    "remove_many_summary": "{deleted}개를 삭제했고 {missing}개를 찾지 못했습니다.",
     "empty": "이 플레이어의 공용 별칭이 없습니다."
   },
   "interaction": {
@@ -125,7 +127,7 @@
           "description": "TETR.IO 사용자 이름 또는 UID로 플레이어 별칭 저장"
         },
         "remove": {
-          "description": "플레이어 별칭 삭제"
+          "description": "정확히 일치하는 별칭을 삭제합니다. 공백이 있는 별칭은 따옴표로 감싸세요"
         },
         "list": {
           "description": "별칭, TETR.IO 사용자 이름 또는 UID로 플레이어의 공용 별칭 목록 조회. 앞에 ~를 붙이면 별칭 검색을 건너뜁니다"
