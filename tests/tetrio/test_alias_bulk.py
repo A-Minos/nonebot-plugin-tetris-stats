@@ -50,10 +50,9 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(other, f'{command} {payload}') == '你没有执行此命令的权限'
     assert set(targets) | set(keep) <= await active_aliases()
 
-    assert await command_replies(manager, f'{command} {payload}') == ['已删除 4 个别名。', f'未找到：{absent}']
+    assert await command_replies(manager, f'{command} {payload}') == [f'已删除 4 个别名。\n未找到：{absent}']
     assert await command_replies(manager, f'{command} absent-b absent-a absent-b') == [
-        '已删除 0 个别名。',
-        '未找到：absent-b, absent-a',
+        '已删除 0 个别名。\n未找到：absent-b, absent-a',
     ]
     actual = await active_aliases()
     assert not set(targets) & actual
@@ -89,3 +88,63 @@ async def test_large_batch_uses_the_alias_database(command_sender: 'Sender', mon
             assert await session.get(TETRIOPlayerAlias, 'batch-target') is None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.usefixtures('tetrio_command_database', 'mock_reactions')
+@pytest.mark.parametrize(
+    ('missing', 'reject_forward', 'folded'),
+    [
+        ([], False, False),
+        (['short-missing'], False, False),
+        ([f'missing-{n}' for n in range(11)], False, True),
+        (['别名🙂' * 180], False, True),
+        (['别名🙂' * 180], True, True),
+    ],
+)
+async def test_bulk_remove_sends_one_receipt(
+    monkeypatch: pytest.MonkeyPatch, missing: list[str], *, reject_forward: bool, folded: bool
+) -> None:
+    from nonebot.adapters.onebot.v11 import Bot, Message, MessageSegment
+    from nonebot.adapters.onebot.v11.exception import ApiNotAvailable
+    from nonebot_plugin_orm import get_session
+    from tarina.lang import lang  # type: ignore[import-untyped]
+
+    from nonebot_plugin_tetris_stats.games.tetrio.models import TETRIOPlayerAlias
+    from tests.tetrio.test_alias import allow_alias_management
+    from tests.tetrio.test_query_progress import GroupQuery
+
+    manager = 37225
+    await allow_alias_management(manager)
+    targets = ['receipt-target-a', 'receipt-target-b']
+    async with get_session() as session:
+        session.add_all(TETRIOPlayerAlias(alias=alias, uid=UID) for alias in targets)
+        await session.commit()
+
+    query = GroupQuery()
+    forwarded: list[list[Message]] = []
+
+    async def call_api(_bot: Bot, api: str, **data: object) -> object:
+        if api != 'send_group_forward_msg':
+            return await query.call_api(api, **data)
+        nodes = data['messages']
+        assert isinstance(nodes, Message)
+        assert [node.type for node in nodes] == ['node', 'node']
+        forwarded.append([node.data['content'] for node in nodes])
+        if reject_forward:
+            raise ApiNotAvailable
+        return {'message_id': 38450}
+
+    monkeypatch.setattr(Bot, 'call_api', call_api)
+    previous = lang.current
+    lang.select('zh-CN')
+    try:
+        payload = ' '.join(map(quote, [*targets, *missing]))
+        await query.run(f'ioalias remove {payload}', user_id=manager)
+    finally:
+        lang.select(previous)
+
+    parts = ['已删除 2 个别名。']
+    if missing:
+        parts.append('未找到：' + ', '.join(missing))
+    assert forwarded == ([[Message(MessageSegment.text(part)) for part in parts]] if folded else [])
+    assert query.replies == ([] if folded and not reject_forward else [Message(MessageSegment.text('\n'.join(parts)))])
