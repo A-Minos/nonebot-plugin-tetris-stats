@@ -6,6 +6,8 @@
     "reserved_character": "エイリアスには ~ を含められません。",
     "saved": "エイリアスを登録しました。",
     "removed": "{alias} を削除しました。",
+    "remove_many_summary": "別名を{deleted}件削除しました。",
+    "remove_many_missing": "見つからなかった別名：{aliases}",
     "empty": "このプレイヤーには共有エイリアスがありません。"
   },
   "interaction": {
@@ -125,7 +127,7 @@
           "description": "TETR.IO のユーザー名または UID でエイリアスを登録する"
         },
         "remove": {
-          "description": "プレイヤーエイリアスを削除する"
+          "description": "完全一致する別名を削除します。空白を含む別名は引用符で囲んでください"
         },
         "list": {
           "description": "共有エイリアス、TETR.IO のユーザー名、または UID でプレイヤーの共有エイリアスを一覧表示する。先頭に ~ を付けるとエイリアス検索を省略できます"

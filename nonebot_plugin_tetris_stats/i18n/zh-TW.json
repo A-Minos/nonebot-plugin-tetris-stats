@@ -6,6 +6,8 @@
     "reserved_character": "別名不能包含 ~。",
     "saved": "已儲存別名。",
     "removed": "已刪除 {alias}。",
+    "remove_many_summary": "已刪除 {deleted} 個別名。",
+    "remove_many_missing": "未找到：{aliases}",
     "empty": "該玩家沒有共用別名。"
   },
   "interaction": {
@@ -118,7 +120,7 @@
           "description": "使用 TETR.IO 使用者名稱或 UID 儲存玩家別名"
         },
         "remove": {
-          "description": "刪除玩家別名"
+          "description": "以完整名稱刪除玩家別名，含空格時請加上引號"
         },
         "list": {
           "description": "依別名、TETR.IO 使用者名稱或 UID 列出玩家的共用別名；加上 ~ 前綴可略過別名"
