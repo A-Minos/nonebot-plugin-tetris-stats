@@ -10,7 +10,7 @@ from nonebot_plugin_alconna.uniseg import At, CustomNode, SerializeFailed, UniMe
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import SupportAdapter, Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ...db import trigger
@@ -111,14 +111,11 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
         command_args=['remove'],
     ):
         async with get_session() as session:
-            connection = await session.connection(bind_arguments={'mapper': TETRIOPlayerAlias})
-            deleted = set(
-                await connection.scalars(
-                    delete(TETRIOPlayerAlias)
-                    .where(TETRIOPlayerAlias.alias.in_(unique))
-                    .returning(TETRIOPlayerAlias.alias)
-                )
-            )
+            entries = await session.scalars(select(TETRIOPlayerAlias).where(TETRIOPlayerAlias.alias.in_(unique)))
+            deleted = set()
+            for entry in entries:
+                deleted.add(entry.alias)
+                await session.delete(entry)
             await session.commit()
         if len(aliases) == 1:
             (alias,) = aliases
