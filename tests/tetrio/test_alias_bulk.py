@@ -11,14 +11,14 @@ from tests.tetrio.test_alias import command_replies as command_replies  # noqa: 
 from tests.tetrio.test_alias import command_sender as command_sender  # noqa: PLC0414
 
 if TYPE_CHECKING:
-    from tests.tetrio.test_alias import Sender
+    from tests.tetrio.test_alias import Dispatch, Sender
 
 pytestmark = pytest.mark.asyncio(loop_scope='session')
 
 
 @pytest.mark.parametrize('command', ['ioalias remove', 'tstats TETR.IO alias remove'])
 async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
-    command_sender: 'Sender', command: str
+    command_sender: 'Sender', command_replies: 'Dispatch', command: str
 ) -> None:
     from arclet.cithun import Permission  # type: ignore[import-untyped]
     from nonebot_plugin_orm import get_session
@@ -50,10 +50,11 @@ async def test_bulk_remove_matches_exact_aliases_and_reuses_remove_permission(
     assert await command_sender(other, f'{command} {payload}') == '你没有执行此命令的权限'
     assert set(targets) | set(keep) <= await active_aliases()
 
-    assert await command_sender(manager, f'{command} {payload}') == f'已删除 4 个别名。\n未找到：{absent[:40] + "…"!r}'
-    assert await command_sender(manager, f'{command} absent-b absent-a absent-b') == (
-        "已删除 0 个别名。\n未找到：'absent-b', 'absent-a'"
-    )
+    assert await command_replies(manager, f'{command} {payload}') == ['已删除 4 个别名。', f'未找到：{absent}']
+    assert await command_replies(manager, f'{command} absent-b absent-a absent-b') == [
+        '已删除 0 个别名。',
+        '未找到：absent-b, absent-a',
+    ]
     actual = await active_aliases()
     assert not set(targets) & actual
     assert set(keep) <= actual

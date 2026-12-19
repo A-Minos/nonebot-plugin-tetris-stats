@@ -121,16 +121,12 @@ async def _(aliases: tuple[str, ...], event_session: Uninfo):
             if not deleted:
                 raise AliasNotFoundError(Lang.alias.not_found, alias=alias)
             await UniMessage(Lang.alias.removed(alias=alias)).finish()
-        text = Lang.alias.remove_many_summary(deleted=len(deleted))
-        preview_width = 40
-        missing = [
-            repr(alias if len(alias) <= preview_width else alias[:preview_width] + '…')
-            for alias in dict.fromkeys(aliases)
-            if alias not in deleted
-        ]
+        summary = UniMessage.text(Lang.alias.remove_many_summary(deleted=len(deleted)))
+        missing = [alias for alias in dict.fromkeys(aliases) if alias not in deleted]
         if missing:
-            text += '\n' + Lang.alias.remove_many_missing(aliases=', '.join(missing))
-        await UniMessage.text(text).finish()
+            await summary.send()
+            await UniMessage.text(Lang.alias.remove_many_missing(aliases=', '.join(missing))).finish()
+        await summary.finish()
 
 
 @assign('TETRIO.alias.list')
