@@ -32,10 +32,6 @@ def normalize_group_name(name: str) -> str:
 group_name = BasePattern(mode=MatchMode.VALUE_OPERATE, origin=str, converter=lambda _, name: normalize_group_name(name))
 
 
-def group_account(account: str) -> Player:
-    return get_player(account.lower())
-
-
 command.add(
     Subcommand(
         'group',
@@ -62,12 +58,12 @@ command.add(
         ),
         Subcommand(
             'add',
-            Args(Arg('name', group_name), Arg('account', group_account)),
+            Args(Arg('name', group_name), Arg('account', get_player)),
             help_text=Lang.command.tetrio.group.add.description.cast(),
         ),
         Subcommand(
             'remove',
-            Args(Arg('name', group_name), Arg('account', group_account)),
+            Args(Arg('name', group_name), Arg('account', get_player)),
             help_text=Lang.command.tetrio.group.remove.description.cast(),
         ),
         help_text=Lang.command.tetrio.group.description.cast(),
