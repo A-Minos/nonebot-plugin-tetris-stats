@@ -1,7 +1,8 @@
 # ruff: noqa: S101, PLC0415
 
 import signal
-from asyncio import CancelledError, Event, TaskGroup, create_task, sleep, timeout
+from asyncio import Event, TaskGroup, sleep
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -69,12 +70,13 @@ async def test_shutdown_waits_for_last_reply(monkeypatch: pytest.MonkeyPatch, fo
 
 
 @pytest.mark.parametrize('answered', [False, True])
-async def test_shutdown_cancels_only_pending_unbind(
-    monkeypatch: pytest.MonkeyPatch, forwarded: Mock, *, answered: bool
-) -> None:
+async def test_shutdown_waits_for_unbind(monkeypatch: pytest.MonkeyPatch, forwarded: Mock, *, answered: bool) -> None:
     from nonebot_plugin_wait_a_minute import Hook
 
     from nonebot_plugin_tetris_stats.games.top import unbind
+
+    if not answered:
+        monkeypatch.setattr(unbind, 'suggest', partial(unbind.suggest, timeout=0.5, timeout_prompt='waiter timeout'))
 
     prompt, entered, release = Event(), Event(), Event()
 
@@ -108,29 +110,13 @@ async def test_shutdown_cancels_only_pending_unbind(
             await entered.wait()
         Hook.sig_handle(Mock())(signal.SIGTERM, None)
         assert Hook.callback is not None
+        await sleep(0)
+        forwarded.assert_not_called()
         if answered:
-            await sleep(0)
-            forwarded.assert_not_called()
             release.set()
         await Hook.callback
         forwarded.assert_called_once_with(signal.SIGTERM)
-        assert len(result.replies) == 1 + int(answered)
+        _prompt, reply = result.replies
+        if not answered:
+            assert str(reply) == 'waiter timeout'
         assert remove.await_count == int(answered)
-
-
-async def test_unbind_propagates_parent_cancellation(monkeypatch: pytest.MonkeyPatch) -> None:
-    from nonebot_plugin_tetris_stats.utils import shutdown
-
-    waiting = Event()
-
-    async def confirm(_message: str, _options: list[str]) -> None:
-        waiting.set()
-        await Event().wait()
-
-    monkeypatch.setattr(shutdown, 'waiter_suggest', confirm)
-    async with timeout(3):
-        task = create_task(shutdown.suggest('?', ['yes']))
-        await waiting.wait()
-        task.cancel()
-        with pytest.raises(CancelledError):
-            await task

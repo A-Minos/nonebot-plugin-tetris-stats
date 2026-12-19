@@ -1,40 +1,15 @@
-import asyncio
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from nonebot.adapters import Bot, Event, Message
+from nonebot.adapters import Bot, Event
 from nonebot_plugin_alconna import AlconnaMatcher, CommandResult
-from nonebot_plugin_wait_a_minute import Hook, Status, graceful, on_shutdown_before
-from nonebot_plugin_waiter import suggest as waiter_suggest  # type: ignore[import-untyped]
+from nonebot_plugin_wait_a_minute import Hook, Status, graceful
 
 AsyncHandler = Callable[..., Coroutine[Any, Any, Any]]
-_confirmations: set[asyncio.Task[Message | None]] = set()
 
 
 async def accepting_commands() -> bool:
     return Hook.status == Status.NOT_RUNNING_YET
-
-
-@on_shutdown_before
-async def cancel_pending_confirmations() -> None:
-    for task in _confirmations:
-        task.cancel()
-
-
-async def suggest(message: str, options: list[str]) -> Message | None:
-    if not await accepting_commands():
-        return None
-
-    task: asyncio.Task[Message | None] = asyncio.create_task(waiter_suggest(message, options))
-    _confirmations.add(task)
-    try:
-        return await task
-    except asyncio.CancelledError:
-        if await accepting_commands() or ((parent := asyncio.current_task()) and parent.cancelling()):
-            raise
-        return None
-    finally:
-        _confirmations.discard(task)
 
 
 @graceful(block=True)
