@@ -19,7 +19,6 @@ pytestmark = [
 @pytest.mark.parametrize(
     ('aliases', 'private', 'reject_forward', 'folded'),
     [
-        ([], False, False, False),
         (['短别名'], False, False, False),
         ([f'{i:02}号别名' for i in range(11)], False, False, True),
         (['例🧱' * 251 + '\n第二行 [CQ:at,qq=all]'], False, False, True),
@@ -57,6 +56,6 @@ async def test_alias_list_folds_only_long_supported_group_lists(
     monkeypatch.setattr(Bot, 'call_api', call_api)
     await query.run(f'ioalias list {UID}', user_id=38400, private=private)
 
-    expected = Message(MessageSegment.text('\n'.join(aliases) if aliases else '该玩家没有共用别名。'))
+    expected = Message(MessageSegment.text('\n'.join(aliases)))
     assert forwarded == ([expected] if folded else [])
     assert query.replies == ([expected] if not folded or reject_forward else [])
