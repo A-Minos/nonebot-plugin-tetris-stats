@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import NamedTuple
@@ -64,8 +65,8 @@ class LeagueListEntry(NamedTuple):
 _snapshot_cache: WeakKeyDictionary[object, tuple[int, list[LeagueListEntry]]] = WeakKeyDictionary()
 
 
-async def query_league_list(session: AsyncSession, query: LeagueListQuery) -> list[LeagueListEntry]:
-    """Read and rank players from the latest persisted league snapshot."""
+async def get_league_entries(session: AsyncSession) -> Sequence[LeagueListEntry]:
+    """读取最新快照的榜单字段, 由调用方筛选。"""
     latest_id = await session.scalar(select(TETRIOLeagueStats.id).order_by(TETRIOLeagueStats.id.desc()).limit(1))
     if latest_id is None:
         raise LeagueSnapshotNotFoundError(Lang.list.no_snapshot())
@@ -92,6 +93,12 @@ async def query_league_list(session: AsyncSession, query: LeagueListQuery) -> li
         if engine is not None:
             _snapshot_cache[engine] = (latest_id, snapshot_entries)
 
+    return snapshot_entries
+
+
+async def query_league_list(session: AsyncSession, query: LeagueListQuery) -> list[LeagueListEntry]:
+    """Read and rank players from the latest persisted league snapshot."""
+    snapshot_entries = await get_league_entries(session)
     country = query.country.upper() if query.country is not None else None
     entries = [
         entry

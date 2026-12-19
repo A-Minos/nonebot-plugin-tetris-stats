@@ -19,6 +19,19 @@ class TETRIOPlayerAlias(MappedAsDataclass, Model):
     uid: Mapped[str] = mapped_column(String(24), index=True)
 
 
+class TETRIOPlayerGroup(MappedAsDataclass, Model):
+    __tablename__ = 'nb_t_io_group'
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class TETRIOPlayerGroupMember(MappedAsDataclass, Model):
+    __tablename__ = 'nb_t_io_group_member'
+
+    name: Mapped[str] = mapped_column(ForeignKey('nb_t_io_group.name', ondelete='CASCADE'), primary_key=True)
+    uid: Mapped[str] = mapped_column(String(24), primary_key=True)
+
+
 class TETRIODisplayMask(MappedAsDataclass, Model):
     __tablename__ = 'nb_t_io_mask'
 
