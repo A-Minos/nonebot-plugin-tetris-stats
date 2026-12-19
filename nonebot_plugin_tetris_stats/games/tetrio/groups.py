@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from arclet.alconna import Arg
-from nepattern import BasePattern, MatchMode  # type: ignore[import-untyped]
 from nonebot_plugin_alconna import Args, Option, Subcommand
 from nonebot_plugin_alconna.uniseg import UniMessage
 from nonebot_plugin_orm import get_session
@@ -22,23 +21,13 @@ from .rank.snapshot import LeagueListEntry, get_league_entries
 PAGE_SIZE = 25
 
 
-def normalize_group_name(name: str) -> str:
-    name = name.strip()
-    if not name or not name.isprintable():
-        raise ValueError(Lang.player_group.invalid_name())
-    return name
-
-
-group_name = BasePattern(mode=MatchMode.VALUE_OPERATE, origin=str, converter=lambda _, name: normalize_group_name(name))
-
-
 command.add(
     Subcommand(
         'group',
         Subcommand('list', help_text=Lang.command.tetrio.group.list.description.cast()),
         Subcommand(
             'show',
-            Args(Arg('name', group_name)),
+            Args(Arg('name', str)),
             Option(
                 '--page',
                 Args['page', Annotated[int, lambda x: x >= 1]],
@@ -48,22 +37,22 @@ command.add(
         ),
         Subcommand(
             'create',
-            Args(Arg('name', group_name)),
+            Args(Arg('name', str)),
             help_text=Lang.command.tetrio.group.create.description.cast(),
         ),
         Subcommand(
             'delete',
-            Args(Arg('name', group_name)),
+            Args(Arg('name', str)),
             help_text=Lang.command.tetrio.group.delete.description.cast(),
         ),
         Subcommand(
             'add',
-            Args(Arg('name', group_name), Arg('account', get_player)),
+            Args(Arg('name', str), Arg('account', get_player)),
             help_text=Lang.command.tetrio.group.add.description.cast(),
         ),
         Subcommand(
             'remove',
-            Args(Arg('name', group_name), Arg('account', get_player)),
+            Args(Arg('name', str), Arg('account', get_player)),
             help_text=Lang.command.tetrio.group.remove.description.cast(),
         ),
         help_text=Lang.command.tetrio.group.description.cast(),

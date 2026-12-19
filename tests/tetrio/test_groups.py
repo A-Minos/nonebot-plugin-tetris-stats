@@ -47,13 +47,10 @@ async def test_manage_group_by_uid(command_sender: 'Sender', tetrio_http: 'Respo
     tetrio_http['/api/users/first_name'] = success('first_name', UID)
     tetrio_http['/api/users/renamed'] = success('renamed', UID)
     target = '"示例 小组"'
-    padded = '" 示例 小组 "'
-    for invalid in ('"   "', '"hidden\ncharacter"'):
-        assert '组名不能为空\uff0c且只能包含可显示字符。' in await command_sender(manager, f'iogroup create {invalid}')
     long_name = 'x' * 65
     assert await command_sender(manager, f'iogroup create {long_name}') == f'已创建玩家分组 {long_name}。'
     assert await command_sender(manager, f'iogroup delete {long_name}') == f'已删除玩家分组 {long_name}。'
-    assert await command_sender(manager, f'iogroup create {padded}') == '已创建玩家分组 示例 小组。'
+    assert await command_sender(manager, f'iogroup create {target}') == '已创建玩家分组 示例 小组。'
     assert await command_sender(manager, f'iogroup create {target}') == '玩家分组 示例 小组 已存在。'
     assert '示例 小组' in (await command_sender(other, 'iogroup list')).splitlines()
     assert await command_sender(other, f'iogroup show {target}') == '玩家分组 示例 小组 暂无成员。'

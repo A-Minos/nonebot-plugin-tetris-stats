@@ -1,7 +1,6 @@
 {
   "$schema": ".lang.schema.json",
   "player_group": {
-    "invalid_name": "组名不能为空，且只能包含可显示字符。",
     "not_found": "没有名为 {name} 的玩家分组。",
     "exists": "玩家分组 {name} 已存在。",
     "created": "已创建玩家分组 {name}。",

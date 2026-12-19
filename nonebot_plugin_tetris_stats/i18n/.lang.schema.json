@@ -9,11 +9,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "invalid_name": {
-          "title": "invalid_name",
-          "description": "value of lang item type 'invalid_name'",
-          "type": "string"
-        },
         "not_found": {
           "title": "not_found",
           "description": "value of lang item type 'not_found'",

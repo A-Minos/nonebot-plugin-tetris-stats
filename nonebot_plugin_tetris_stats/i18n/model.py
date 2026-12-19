@@ -5,7 +5,6 @@ from tarina.lang.model import LangItem, LangModel
 
 
 class PlayerGroup:
-    invalid_name: LangItem = LangItem('player_group', 'invalid_name')
     not_found: LangItem = LangItem('player_group', 'not_found')
     exists: LangItem = LangItem('player_group', 'exists')
     created: LangItem = LangItem('player_group', 'created')

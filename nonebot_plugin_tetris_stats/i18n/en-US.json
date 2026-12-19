@@ -1,7 +1,6 @@
 {
   "$schema": ".lang.schema.json",
   "player_group": {
-    "invalid_name": "Use a nonempty group name with printable characters.",
     "not_found": "No player group named {name}.",
     "exists": "Player group {name} already exists.",
     "created": "Created player group {name}.",

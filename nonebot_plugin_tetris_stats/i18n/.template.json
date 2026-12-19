@@ -4,7 +4,6 @@
     {
       "scope": "player_group",
       "types": [
-        "invalid_name",
         "not_found",
         "exists",
         "created",
