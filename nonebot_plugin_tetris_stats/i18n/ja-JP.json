@@ -4,6 +4,14 @@
     "not_found": "{alias} という共有エイリアスは登録されていません。",
     "conflict": "{alias} は別のプレイヤーに登録済みです。変更するには先に削除してください。",
     "reserved_character": "エイリアスには ~ を含められません。",
+    "nominate_exists": "このエイリアスは既に使用されています。",
+    "nominate_pending": "このエイリアスは既に承認待ちです。",
+    "nominated": "エイリアスの提案 #{id} を送信しました。",
+    "pending_empty": "承認待ちのエイリアスの提案はありません。",
+    "approve_missing": "指定した番号とエイリアスの両方に一致する提案はありません。",
+    "nomination_missing": "指定した番号の承認待ちの提案はありません。",
+    "nomination_approved": "エイリアスの提案 #{id} を承認しました。",
+    "nomination_rejected": "エイリアスの提案 #{id} を却下しました。",
     "saved": "エイリアスを登録しました。",
     "removed": "{alias} を削除しました。",
     "empty": "このプレイヤーには共有エイリアスがありません。"
@@ -129,6 +137,18 @@
         },
         "list": {
           "description": "共有エイリアス、TETR.IO のユーザー名、または UID でプレイヤーの共有エイリアスを一覧表示する。先頭に ~ を付けるとエイリアス検索を省略できます"
+        },
+        "nominate": {
+          "description": "TETR.IO のユーザー名または UID に共有エイリアスを提案します。"
+        },
+        "pending": {
+          "description": "承認待ちの提案を古い順に最大 8 件表示します。"
+        },
+        "approve": {
+          "description": "番号と正確なエイリアスを指定して提案を承認します。"
+        },
+        "reject": {
+          "description": "番号を指定してエイリアスの提案を却下します。"
         }
       },
       "mask": {

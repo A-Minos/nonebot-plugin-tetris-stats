@@ -30,6 +30,7 @@ from . import (  # noqa: E402
     config,
     list,  # noqa: A004
     mask,
+    nomination,
     query,
     rank,
     record,
@@ -47,6 +48,7 @@ __all__ = [
     'config',
     'list',
     'mask',
+    'nomination',
     'query',
     'rank',
     'record',

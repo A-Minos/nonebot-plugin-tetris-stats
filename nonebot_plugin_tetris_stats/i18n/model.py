@@ -10,6 +10,14 @@ class Alias:
     reserved_character: LangItem = LangItem('alias', 'reserved_character')
     add_account_usage: LangItem = LangItem('alias', 'add_account_usage')
     list_usage: LangItem = LangItem('alias', 'list_usage')
+    nominate_exists: LangItem = LangItem('alias', 'nominate_exists')
+    nominate_pending: LangItem = LangItem('alias', 'nominate_pending')
+    nominated: LangItem = LangItem('alias', 'nominated')
+    pending_empty: LangItem = LangItem('alias', 'pending_empty')
+    approve_missing: LangItem = LangItem('alias', 'approve_missing')
+    nomination_missing: LangItem = LangItem('alias', 'nomination_missing')
+    nomination_approved: LangItem = LangItem('alias', 'nomination_approved')
+    nomination_rejected: LangItem = LangItem('alias', 'nomination_rejected')
     saved: LangItem = LangItem('alias', 'saved')
     removed: LangItem = LangItem('alias', 'removed')
     empty: LangItem = LangItem('alias', 'empty')
@@ -172,12 +180,32 @@ class CommandTetrioAliasList:
     description: LangItem = LangItem('command', 'tetrio.alias.list.description')
 
 
+class CommandTetrioAliasNominate:
+    description: LangItem = LangItem('command', 'tetrio.alias.nominate.description')
+
+
+class CommandTetrioAliasPending:
+    description: LangItem = LangItem('command', 'tetrio.alias.pending.description')
+
+
+class CommandTetrioAliasApprove:
+    description: LangItem = LangItem('command', 'tetrio.alias.approve.description')
+
+
+class CommandTetrioAliasReject:
+    description: LangItem = LangItem('command', 'tetrio.alias.reject.description')
+
+
 class CommandTetrioAlias:
     description: LangItem = LangItem('command', 'tetrio.alias.description')
     shortcut: LangItem = LangItem('command', 'tetrio.alias.shortcut')
     add = CommandTetrioAliasAdd
     remove = CommandTetrioAliasRemove
     list = CommandTetrioAliasList
+    nominate = CommandTetrioAliasNominate
+    pending = CommandTetrioAliasPending
+    approve = CommandTetrioAliasApprove
+    reject = CommandTetrioAliasReject
 
 
 class CommandTetrioBindArgsAccount:

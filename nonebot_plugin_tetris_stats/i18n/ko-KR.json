@@ -4,6 +4,14 @@
     "not_found": "{alias} 공용 별칭이 없습니다.",
     "conflict": "{alias} 별칭은 다른 플레이어에 연결되어 있습니다. 변경하려면 먼저 삭제하세요.",
     "reserved_character": "별칭에는 ~를 포함할 수 없습니다.",
+    "nominate_exists": "이미 사용 중인 별칭입니다.",
+    "nominate_pending": "이 별칭은 이미 검토 대기 중입니다.",
+    "nominated": "별칭 제안 #{id}을(를) 제출했습니다.",
+    "pending_empty": "검토 대기 중인 별칭 제안이 없습니다.",
+    "approve_missing": "번호와 별칭이 모두 일치하는 제안이 없습니다.",
+    "nomination_missing": "해당 번호의 검토 대기 중인 제안이 없습니다.",
+    "nomination_approved": "별칭 제안 #{id}을(를) 승인했습니다.",
+    "nomination_rejected": "별칭 제안 #{id}을(를) 거절했습니다.",
     "saved": "별칭을 저장했습니다.",
     "removed": "{alias}을(를) 삭제했습니다.",
     "empty": "이 플레이어의 공용 별칭이 없습니다."
@@ -129,6 +137,18 @@
         },
         "list": {
           "description": "별칭, TETR.IO 사용자 이름 또는 UID로 플레이어의 공용 별칭 목록 조회. 앞에 ~를 붙이면 별칭 검색을 건너뜁니다"
+        },
+        "nominate": {
+          "description": "TETR.IO 사용자 이름 또는 UID의 공용 별칭을 제안합니다."
+        },
+        "pending": {
+          "description": "오래된 순서대로 검토 대기 중인 제안을 최대 8개 표시합니다."
+        },
+        "approve": {
+          "description": "번호와 정확한 별칭으로 제안을 승인합니다."
+        },
+        "reject": {
+          "description": "번호로 별칭 제안을 거절합니다."
         }
       },
       "mask": {
