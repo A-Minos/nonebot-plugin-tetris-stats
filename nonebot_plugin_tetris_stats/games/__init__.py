@@ -6,6 +6,7 @@ from nonebot.message import run_postprocessor
 from nonebot.typing import T_Handler
 from nonebot.utils import flatten_exception_group
 from nonebot_plugin_alconna import AlcMatches, Alconna, At, CommandMeta, on_alconna
+from nonebot_plugin_wait_a_minute import graceful
 
 from .. import ns
 from ..i18n import Lang
@@ -37,7 +38,14 @@ alc = on_alconna(
 
 def assign(path: str, *, default_available: bool = True) -> Callable[[T_Handler], T_Handler]:
     game, command_name = path.split('.', maxsplit=1)
-    return alc.assign(path, parameterless=command_permission(game, command_name, default_available=default_available))
+    register = alc.assign(
+        path, parameterless=command_permission(game, command_name, default_available=default_available)
+    )
+
+    def decorator(handler: T_Handler) -> T_Handler:
+        return register(graceful(block=True)(handler))
+
+    return decorator
 
 
 def add_block_handlers(handler: Callable[[T_Handler], T_Handler]) -> None:
@@ -51,6 +59,7 @@ from . import tetrio, top, tos  # noqa: F401, E402
 
 
 @alc.handle()
+@graceful(block=True)
 async def _(matcher: Matcher, matches: AlcMatches):
     if (matches.head_matched and matches.options != {}) or matches.main_args == {}:
         await matcher.finish(

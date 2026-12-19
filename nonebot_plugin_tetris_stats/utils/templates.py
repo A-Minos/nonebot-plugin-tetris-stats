@@ -11,6 +11,7 @@ from nonebot.adapters import Bot, Event
 from nonebot.log import logger
 from nonebot.permission import SUPERUSER
 from nonebot_plugin_alconna import Alconna, Args, Option, on_alconna
+from nonebot_plugin_wait_a_minute import graceful
 from rich.progress import Progress
 
 from ..config.config import CACHE_PATH, DATA_PATH, config
@@ -101,6 +102,7 @@ async def init_templates(tag: str) -> bool:
 
 
 @alc.handle()
+@graceful(block=True)
 async def _(bot: Bot, event: Event, revision: str | None = None):
     if not await SUPERUSER(bot, event):
         raise PermissionDeniedError
