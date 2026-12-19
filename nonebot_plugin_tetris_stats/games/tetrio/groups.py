@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Annotated
 
 from arclet.alconna import Arg
@@ -77,17 +78,23 @@ async def _():
     await UniMessage('\n'.join(names) if names else Lang.player_group.no_groups()).finish()
 
 
-async def group_members(session: AsyncSession, name: str) -> tuple[list[LeagueListEntry], list[str]]:
+@dataclass(slots=True)
+class GroupMembers:
+    ranked: list[LeagueListEntry]
+    missing: list[str]
+
+
+async def group_members(session: AsyncSession, name: str) -> GroupMembers:
     await require_group(session, name)
     missing = set(
         await session.scalars(select(TETRIOPlayerGroupMember.uid).where(TETRIOPlayerGroupMember.name == name))
     )
     if not missing:
-        return [], []
+        return GroupMembers(ranked=[], missing=[])
     try:
         entries = await get_league_entries(session)
     except LeagueSnapshotNotFoundError:
-        return [], sorted(missing)
+        return GroupMembers(ranked=[], missing=sorted(missing))
 
     ranked: list[LeagueListEntry] = []
     for entry in entries:
@@ -95,14 +102,14 @@ async def group_members(session: AsyncSession, name: str) -> tuple[list[LeagueLi
             missing.remove(entry.id)
             ranked.append(entry)
     ranked.sort(key=lambda entry: entry.tr, reverse=True)
-    return ranked, sorted(missing)
+    return GroupMembers(ranked=ranked, missing=sorted(missing))
 
 
 @assign('TETRIO.group.show')
 async def _(name: str, page: int = 1):
     async with get_session() as session:
-        ranked, missing = await group_members(session, name)
-    total = len(ranked) + len(missing)
+        members = await group_members(session, name)
+    total = len(members.ranked) + len(members.missing)
     if not total:
         await UniMessage(Lang.player_group.empty(name=name)).finish()
 
@@ -110,14 +117,16 @@ async def _(name: str, page: int = 1):
     if page > pages:
         raise NeedCatchError(Lang.player_group.page_out_of_range, pages=pages)
     start = (page - 1) * PAGE_SIZE
-    result = UniMessage(Lang.player_group.roster(name=name, ranked=len(ranked), total=total, page=page, pages=pages))
-    ranked_page = ranked[start : start + PAGE_SIZE]
+    result = UniMessage(
+        Lang.player_group.roster(name=name, ranked=len(members.ranked), total=total, page=page, pages=pages)
+    )
+    ranked_page = members.ranked[start : start + PAGE_SIZE]
     if ranked_page:
         result += UniMessage('\n') + UniMessage.image(raw=await render_league_list(ranked_page))
 
     # 榜单和未上榜成员共用一套页码。
-    offset = max(0, start - len(ranked))
-    if missing_page := missing[offset : offset + PAGE_SIZE - len(ranked_page)]:
+    offset = max(0, start - len(members.ranked))
+    if missing_page := members.missing[offset : offset + PAGE_SIZE - len(ranked_page)]:
         masks = await get_masks(missing_page)
         names = '\n'.join(display_name(uid, masks.get(uid, ())) for uid in missing_page)
         result += UniMessage('\n' + Lang.player_group.missing_entries() + '\n' + names)
