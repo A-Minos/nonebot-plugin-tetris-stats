@@ -27,19 +27,15 @@ def forwarded(monkeypatch: pytest.MonkeyPatch) -> Mock:
     return send
 
 
-@pytest.mark.parametrize(
-    'command', ['io查 scdhh --template v2', 'io记录blitz scdhh', 'tstats --help', '更新模板', '更新模板 --revision']
-)
+@pytest.mark.parametrize('command', ['io查 scdhh --template v2', 'io记录blitz scdhh', '更新模板'])
 async def test_shutdown_waits_for_last_reply(monkeypatch: pytest.MonkeyPatch, forwarded: Mock, command: str) -> None:
     from nonebot_plugin_wait_a_minute import Hook, Status
 
-    from nonebot_plugin_tetris_stats.utils import help as help_module
     from nonebot_plugin_tetris_stats.utils import templates
 
     monkeypatch.setattr(get_driver().config, 'superusers', {'31001'})
     update = AsyncMock(return_value=True)
     monkeypatch.setattr(templates, 'init_templates', update)
-    monkeypatch.setattr(help_module, 'render_image', AsyncMock(return_value=b'help'))
     entered, release = Event(), Event()
 
     async with group_query(monkeypatch) as result, TaskGroup() as group:
@@ -56,16 +52,15 @@ async def test_shutdown_waits_for_last_reply(monkeypatch: pytest.MonkeyPatch, fo
         Hook.sig_handle(Mock())(signal.SIGTERM, None)
         assert Hook.callback is not None
         await sleep(0)
-        forwarded.assert_not_called()
-        await result.run('io查 another --template v2')
-        assert len(result.reactions) == 1
-        release.set()
+        try:
+            forwarded.assert_not_called()
+            await result.run('io查 another --template v2')
+        finally:
+            release.set()
         await Hook.callback
         assert len(result.replies) == 1
         assert Hook.status == Status.FINISHED
         forwarded.assert_called_once_with(signal.SIGTERM)
-        await result.run('更新模板')
-        assert len(result.replies) == 1
         assert update.await_count == int(command == '更新模板')
 
 

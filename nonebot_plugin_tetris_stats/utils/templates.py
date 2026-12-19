@@ -10,7 +10,7 @@ from nonebot import get_driver
 from nonebot.adapters import Bot, Event
 from nonebot.log import logger
 from nonebot.permission import SUPERUSER
-from nonebot_plugin_alconna import Alconna, Args, CommandResult, Option, on_alconna
+from nonebot_plugin_alconna import Alconna, Args, Option, on_alconna
 from nonebot_plugin_wait_a_minute import graceful
 from rich.progress import Progress
 
@@ -18,7 +18,6 @@ from ..config.config import CACHE_PATH, DATA_PATH, config
 from ..i18n import Lang
 from .exception import PermissionDeniedError, TemplateUpdateError
 from .request import create_session
-from .shutdown import accepting_commands, send_output
 
 driver = get_driver()
 
@@ -26,13 +25,7 @@ TEMPLATES_DIR = config.tetris.dev.template_path or DATA_PATH / 'templates'
 RELEASES_URL = 'https://github.com/A-Minos/tetris-stats-templates-new/releases'
 
 
-alc = on_alconna(
-    Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})),
-    rule=accepting_commands,
-    skip_for_unmatch=False,
-    auto_send_output=False,
-    handlers=[send_output],
-)
+alc = on_alconna(Alconna('更新模板', Option('--revision', Args['revision', str], alias={'-R'})))
 
 
 async def download_templates(tag: str) -> Path:
@@ -110,9 +103,7 @@ async def init_templates(tag: str) -> bool:
 
 @alc.handle()
 @graceful(block=True)
-async def _(bot: Bot, event: Event, result: CommandResult, revision: str | None = None):
-    if not result.matched:
-        return
+async def _(bot: Bot, event: Event, revision: str | None = None):
     if not await SUPERUSER(bot, event):
         raise PermissionDeniedError
     logger.info('开始更新模板')

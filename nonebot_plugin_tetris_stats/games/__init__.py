@@ -1,4 +1,5 @@
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from nonebot.adapters import Bot
 from nonebot.matcher import Matcher
@@ -13,7 +14,8 @@ from ..i18n import Lang
 from ..permission import command_permission
 from ..utils.exception import NeedCatchError
 from ..utils.help import HelpImageExtension, StructuredHelpFormatter
-from ..utils.shutdown import AsyncHandler, accepting_commands, send_output
+
+AsyncHandler = Callable[..., Coroutine[Any, Any, Any]]
 
 command: Alconna = Alconna(
     ['tetris-stats', 'tstats'],
@@ -30,10 +32,8 @@ command.meta.example = Lang.command.root.examples.cast()
 
 alc = on_alconna(
     command=command,
-    rule=accepting_commands,
     skip_for_unmatch=False,
-    auto_send_output=False,
-    handlers=[send_output],
+    auto_send_output=True,
     use_origin=True,
     extensions=[HelpImageExtension()],
 )
