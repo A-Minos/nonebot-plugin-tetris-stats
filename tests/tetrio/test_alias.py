@@ -195,6 +195,7 @@ async def test_alias_command_lifecycle(
     assert await command_sender(manager, f'ioalias list {UNRANKED_UID}') == '该玩家没有共用别名。'
     assert await command_sender(manager, f'ioalias add {OTHER_UID} renamed') == '已保存别名。'
     assert await command_replies(other, f'iostats {OTHER_UID} --template v2') == [UID]
+    assert await command_replies(other, f'iostats {OTHER_UID.upper()} --template v2') == [OTHER_UID]
     assert await command_sender(other, f'iostats ~{OTHER_UID} --template v2') == OTHER_UID
     assert set((await command_sender(manager, f'ioalias list {OTHER_UID}')).splitlines()) == {
         'dtg',

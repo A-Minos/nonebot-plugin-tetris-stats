@@ -9,8 +9,9 @@ from .constant import USER_ID, USER_NAME
 
 
 def get_player(user_id_or_name: str) -> Player:
-    if USER_ID.match(user_id_or_name):
-        return Player(user_id=user_id_or_name, trust=True)
+    uid = user_id_or_name.lower()
+    if USER_ID.match(uid):
+        return Player(user_id=uid, trust=True)
     if USER_NAME.match(user_id_or_name):
         return Player(user_name=user_id_or_name, trust=True)
     raise MessageFormatError(Lang.error.MessageFormatError.TETR_IO)
