@@ -2,6 +2,25 @@
   "$schema": ".template.schema.json",
   "scopes": [
     {
+      "scope": "player_group",
+      "types": [
+        "invalid_name",
+        "not_found",
+        "exists",
+        "created",
+        "deleted",
+        "empty",
+        "no_groups",
+        "member_exists",
+        "member_not_found",
+        "member_added",
+        "member_removed",
+        "missing_entries",
+        "roster",
+        "page_out_of_range"
+      ]
+    },
+    {
       "scope": "alias",
       "types": [
         "not_found",
@@ -221,6 +240,60 @@
                 },
                 {
                   "subtype": "list",
+                  "types": [
+                    "description"
+                  ]
+                }
+              ]
+            },
+            {
+              "subtype": "group",
+              "types": [
+                "description",
+                "shortcut",
+                {
+                  "subtype": "list",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "show",
+                  "types": [
+                    "description",
+                    {
+                      "subtype": "options",
+                      "types": [
+                        {
+                          "subtype": "page",
+                          "types": [
+                            "help"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "subtype": "create",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "delete",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "add",
+                  "types": [
+                    "description"
+                  ]
+                },
+                {
+                  "subtype": "remove",
                   "types": [
                     "description"
                   ]
