@@ -1,5 +1,4 @@
-from collections.abc import Callable, Coroutine
-from typing import Any
+from collections.abc import Callable
 
 from nonebot.adapters import Bot
 from nonebot.matcher import Matcher
@@ -14,8 +13,6 @@ from ..i18n import Lang
 from ..permission import command_permission
 from ..utils.exception import NeedCatchError
 from ..utils.help import HelpImageExtension, StructuredHelpFormatter
-
-AsyncHandler = Callable[..., Coroutine[Any, Any, Any]]
 
 command: Alconna = Alconna(
     ['tetris-stats', 'tstats'],
@@ -39,19 +36,19 @@ alc = on_alconna(
 )
 
 
-def assign(path: str, *, default_available: bool = True) -> Callable[[AsyncHandler], T_Handler]:
+def assign(path: str, *, default_available: bool = True) -> Callable[[T_Handler], T_Handler]:
     game, command_name = path.split('.', maxsplit=1)
     register = alc.assign(
         path, parameterless=command_permission(game, command_name, default_available=default_available)
     )
 
-    def decorator(handler: AsyncHandler) -> T_Handler:
+    def decorator(handler: T_Handler) -> T_Handler:
         return register(graceful(block=True)(handler))
 
     return decorator
 
 
-def add_block_handlers(handler: Callable[[AsyncHandler], T_Handler]) -> None:
+def add_block_handlers(handler: Callable[[T_Handler], T_Handler]) -> None:
     @handler
     async def _(bot: Bot, matcher: Matcher, target: At):
         if isinstance(target, At) and target.target == bot.self_id:

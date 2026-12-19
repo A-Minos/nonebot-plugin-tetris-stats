@@ -3383,7 +3383,7 @@ requires-dist = [
     { name = "nonebot-plugin-permission", specifier = ">=0.3.1,<0.4" },
     { name = "nonebot-plugin-uninfo", specifier = ">=0.11.2" },
     { name = "nonebot-plugin-user", specifier = ">=0.6.1" },
-    { name = "nonebot-plugin-wait-a-minute", specifier = ">=0.6.1,<0.7" },
+    { name = "nonebot-plugin-wait-a-minute", specifier = ">=0.6.2,<0.7" },
     { name = "nonebot-plugin-waiter", specifier = ">=0.8.1" },
     { name = "nonebot-session-to-uninfo", specifier = ">=0.0.2" },
     { name = "nonebot2", extras = ["fastapi"], specifier = ">=2.5.0" },
@@ -3462,14 +3462,14 @@ wheels = [
 
 [[package]]
 name = "nonebot-plugin-wait-a-minute"
-version = "0.6.1"
+version = "0.6.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "nonebot2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5f/a3/39da4d623ff3152c659594f80c8e79b2518eb73d60ab01e1f2a377fa0fa2/nonebot_plugin_wait_a_minute-0.6.1.tar.gz", hash = "sha256:c5fc314fcec597a937d204db670509dd2247c998e86455c8ce201acf9492ad92", size = 5673, upload-time = "2026-11-18T12:38:54.39Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/4d/cacb45be5204eba35d75d75782b7f46db46c1935f24a7e973dc844edd9d8/nonebot_plugin_wait_a_minute-0.6.2.tar.gz", hash = "sha256:6da8c40ffa32122c92e7496bcdf1abf5fdaa8d45f32a6ccf3a0e7655d91e484a", size = 5802, upload-time = "2026-12-19T10:27:36.972Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ad/49/0d75907ea0b4328f0aa5e17add1183c101fc235f97ead8e1ebca32bf180c/nonebot_plugin_wait_a_minute-0.6.1-py3-none-any.whl", hash = "sha256:d11ed09191bb13fcb7e9997d6943affd94d545bb77a7eb5a2d54149d8afbc201", size = 5050, upload-time = "2026-11-18T12:38:53.331Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/1d/3fc66882faf5f12e94ed1c73f8bbb97856029bc600a269832980c892a22c/nonebot_plugin_wait_a_minute-0.6.2-py3-none-any.whl", hash = "sha256:24b17cc9d18e39ea9e9f6a6890b0c5562ebc1481440f6be78aa9c16b3c3e0d0c", size = 5168, upload-time = "2026-12-19T10:27:36.17Z" },
 ]
 
 [[package]]
