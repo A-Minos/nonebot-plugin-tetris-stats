@@ -86,23 +86,23 @@ class GroupMembers:
 
 async def group_members(session: AsyncSession, name: str) -> GroupMembers:
     await require_group(session, name)
-    missing = set(
+    unmatched_uids = set(
         await session.scalars(select(TETRIOPlayerGroupMember.uid).where(TETRIOPlayerGroupMember.name == name))
     )
-    if not missing:
+    if not unmatched_uids:
         return GroupMembers(ranked=[], missing=[])
     try:
         entries = await get_league_entries(session)
     except LeagueSnapshotNotFoundError:
-        return GroupMembers(ranked=[], missing=sorted(missing))
+        return GroupMembers(ranked=[], missing=sorted(unmatched_uids))
 
     ranked: list[LeagueListEntry] = []
     for entry in entries:
-        if entry.id in missing:
-            missing.remove(entry.id)
+        if entry.id in unmatched_uids:
+            unmatched_uids.remove(entry.id)
             ranked.append(entry)
     ranked.sort(key=lambda entry: entry.tr, reverse=True)
-    return GroupMembers(ranked=ranked, missing=sorted(missing))
+    return GroupMembers(ranked=ranked, missing=sorted(unmatched_uids))
 
 
 @assign('TETRIO.group.show')
