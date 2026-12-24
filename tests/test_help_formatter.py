@@ -217,6 +217,10 @@ def test_production_help_uses_each_supported_locale(locale: str, select_locale: 
         'add': alias_lang.add.description(locale),
         'remove': alias_lang.remove.description(locale),
         'list': alias_lang.list.description(locale),
+        'nominate': alias_lang.nominate.description(locale),
+        'pending': alias_lang.pending.description(locale),
+        'approve': alias_lang.approve.description(locale),
+        'reject': alias_lang.reject.description(locale),
     }
     if locale != 'en-US':
         assert alias_data.command.description != alias_lang.description('en-US')  # noqa: S101

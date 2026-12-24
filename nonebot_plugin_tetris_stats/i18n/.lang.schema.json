@@ -34,6 +34,46 @@
           "description": "value of lang item type 'list_usage'",
           "type": "string"
         },
+        "nominate_exists": {
+          "title": "nominate_exists",
+          "description": "value of lang item type 'nominate_exists'",
+          "type": "string"
+        },
+        "nominate_pending": {
+          "title": "nominate_pending",
+          "description": "value of lang item type 'nominate_pending'",
+          "type": "string"
+        },
+        "nominated": {
+          "title": "nominated",
+          "description": "value of lang item type 'nominated'",
+          "type": "string"
+        },
+        "pending_empty": {
+          "title": "pending_empty",
+          "description": "value of lang item type 'pending_empty'",
+          "type": "string"
+        },
+        "approve_missing": {
+          "title": "approve_missing",
+          "description": "value of lang item type 'approve_missing'",
+          "type": "string"
+        },
+        "nomination_missing": {
+          "title": "nomination_missing",
+          "description": "value of lang item type 'nomination_missing'",
+          "type": "string"
+        },
+        "nomination_approved": {
+          "title": "nomination_approved",
+          "description": "value of lang item type 'nomination_approved'",
+          "type": "string"
+        },
+        "nomination_rejected": {
+          "title": "nomination_rejected",
+          "description": "value of lang item type 'nomination_rejected'",
+          "type": "string"
+        },
         "saved": {
           "title": "saved",
           "description": "value of lang item type 'saved'",
@@ -661,6 +701,58 @@
                 "list": {
                   "title": "List",
                   "description": "Scope 'list' of lang item",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "title": "description",
+                      "description": "value of lang item type 'description'",
+                      "type": "string"
+                    }
+                  }
+                },
+                "nominate": {
+                  "title": "Nominate",
+                  "description": "Scope 'nominate' of lang item",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "title": "description",
+                      "description": "value of lang item type 'description'",
+                      "type": "string"
+                    }
+                  }
+                },
+                "pending": {
+                  "title": "Pending",
+                  "description": "Scope 'pending' of lang item",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "title": "description",
+                      "description": "value of lang item type 'description'",
+                      "type": "string"
+                    }
+                  }
+                },
+                "approve": {
+                  "title": "Approve",
+                  "description": "Scope 'approve' of lang item",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "title": "description",
+                      "description": "value of lang item type 'description'",
+                      "type": "string"
+                    }
+                  }
+                },
+                "reject": {
+                  "title": "Reject",
+                  "description": "Scope 'reject' of lang item",
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
