@@ -1,3 +1,4 @@
+from contextlib import suppress
 from enum import StrEnum
 from http import HTTPStatus
 from types import MappingProxyType
@@ -5,6 +6,8 @@ from typing import Literal, NamedTuple, cast, overload
 
 from async_lru import alru_cache
 from nonebot.compat import type_validate_json
+from pydantic import ValidationError
+from yarl import URL
 
 from ....db import anti_duplicate_add
 from ....i18n import Lang
@@ -53,6 +56,16 @@ class RecordKey(NamedTuple):
 
     def to_records(self) -> Records:
         return cast('Records', f'{self.mode_type.value}_{self.record_type.value}')
+
+
+async def _get_player_data(url: URL) -> bytes:
+    response = await Cache.get(url)
+    if response.status_code == HTTPStatus.NOT_FOUND:
+        with suppress(ValidationError):
+            if type_validate_json(FailedModel, response.content).error.msg == 'No such user!':
+                raise RequestError(Lang.error.RequestError.TETR_IO.user_not_found, status_code=response.status_code)
+    response.raise_for_status()
+    return response.content
 
 
 class Player:
@@ -118,9 +131,8 @@ class Player:
     async def get_info(self) -> UserInfoSuccess:
         """Get User Info"""
         if self._user_info is None:
-            response = await Cache.get(BASE_URL / 'users' / self._request_user_parameter)
-            response.raise_for_status()
-            user_info: UserInfo = type_validate_json(UserInfo, response.content)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            content = await _get_player_data(BASE_URL / 'users' / self._request_user_parameter)
+            user_info: UserInfo = type_validate_json(UserInfo, content)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
             if isinstance(user_info, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.user_info, detail=user_info.error)
             self._user_info = user_info
@@ -147,11 +159,12 @@ class Player:
 
     async def get_summaries(self, summaries_type: Summaries) -> SummariesModel:
         if summaries_type not in self._summaries:
-            response = await Cache.get(BASE_URL / 'users' / self._request_user_parameter / 'summaries' / summaries_type)
-            response.raise_for_status()
+            content = await _get_player_data(
+                BASE_URL / 'users' / self._request_user_parameter / 'summaries' / summaries_type
+            )
             summaries: SummariesModel | FailedModel = type_validate_json(
                 self.__SUMMARIES_MAPPING[summaries_type] | FailedModel,  # type: ignore[assignment, arg-type]  # pyright: ignore[reportArgumentType]  #! waiting for [PEP 747](https://peps.python.org/pep-0747/)
-                response.content,
+                content,
             )
             if isinstance(summaries, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.summaries, detail=summaries.error)
@@ -246,11 +259,10 @@ class Player:
         if parameter is not None:
             url = url % parameter.to_params()
         if (record_key := RecordKey(mode_type, records_type, url.query_string)) not in self._records:
-            response = await Cache.get(url)
-            response.raise_for_status()
+            content = await _get_player_data(url)
             records: RecordsSoloSuccessModel | FailedModel = type_validate_json(
                 SoloRecord,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
-                response.content,
+                content,
             )
             if isinstance(records, FailedModel):
                 raise RequestError(Lang.error.RequestError.TETR_IO.records, detail=records.error)
