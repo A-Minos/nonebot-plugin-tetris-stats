@@ -122,8 +122,8 @@ class RatedData(BaseData):
     percentile_rank: str
 
 
-class InvalidData(BaseModel):
-    """I don't know what osk is doing, but the return value is an empty dictionary"""
+class InvalidData(BaseModel, extra='forbid'):
+    """Only an empty object represents missing league data."""
 
 
 class LeagueSuccessModel(SuccessModel):
