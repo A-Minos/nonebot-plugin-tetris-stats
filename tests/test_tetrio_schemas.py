@@ -94,15 +94,31 @@ def test_tetrio_league_separates_s1_past_from_current_s2() -> None:
     assert model.data.past.first.bestrank == 's+'  # noqa: S101
 
 
-def test_tetrio_league_only_accepts_empty_object_as_invalid_data() -> None:
-    from nonebot.compat import type_validate_python
+def test_tetrio_league_falls_back_for_banned_player() -> None:
+    from nonebot.compat import type_validate_json
 
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.summaries.league import InvalidData, LeagueSuccessModel
+    from nonebot_plugin_tetris_stats.games.tetrio.query.tools import get_league_data
+    from nonebot_plugin_tetris_stats.utils.exception import FallbackError
+
+    # GET /api/users/blocked/summaries/league (role: banned)
+    response = b"""{
+        "success": true,
+        "data": {},
+        "cache": {"status": "miss", "cached_at": 1798741372125, "cached_until": 1798741672125}
+    }"""
+    model = type_validate_json(LeagueSuccessModel, response)
+    assert isinstance(model.data, InvalidData)  # noqa: S101
+    with pytest.raises(FallbackError):
+        get_league_data(model)
+
+
+def test_tetrio_league_rejects_malformed_nonempty_data() -> None:
+    from nonebot.compat import type_validate_python
+
+    from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.summaries.league import LeagueSuccessModel
 
     payload = _rated_league_payload()
-    payload['data'] = {}
-    assert isinstance(type_validate_python(LeagueSuccessModel, payload).data, InvalidData)  # noqa: S101
-
     payload['data'] = {'gamesplayed': 100, 'pps': 1.5}
     with pytest.raises(ValidationError, match='gamesplayed'):
         type_validate_python(LeagueSuccessModel, payload)
