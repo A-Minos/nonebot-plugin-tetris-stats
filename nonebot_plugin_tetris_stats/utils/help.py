@@ -10,7 +10,7 @@ from nonebot_plugin_alconna.extension import OutputType
 from typing_extensions import override
 
 from .lang import get_lang
-from .render import render_image
+from .render import render_image, screenshot_message
 from .render.schemas.help import HelpCommand, HelpData, HelpShortcut
 
 
@@ -86,4 +86,4 @@ class HelpImageExtension(Extension):
         if output_type != 'help':
             return UniMessage()
 
-        return UniMessage.image(raw=await render_image(type_validate_json(HelpData, content)))
+        return screenshot_message(await render_image(type_validate_json(HelpData, content)))

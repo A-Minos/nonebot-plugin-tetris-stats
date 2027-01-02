@@ -23,7 +23,7 @@ from ...utils.exception import FallbackError, RequestError
 from ...utils.image import get_avatar
 from ...utils.lang import get_lang
 from ...utils.metrics import TetrisMetricsProWithLPMADPM, get_metrics
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.avatar import get_avatar as get_random_avatar
 from ...utils.render.schemas.base import HistoryData, People, Trending
 from ...utils.render.schemas.v1.base import History
@@ -462,7 +462,7 @@ async def make_query_text(player: Player) -> UniMessage:
 
 async def make_query_result(player: Player, compare_delta: timedelta, event_user_info: User | None) -> UniMessage:
     try:
-        return UniMessage.image(raw=await make_query_image(player, compare_delta, event_user_info))
+        return screenshot_message(await make_query_image(player, compare_delta, event_user_info))
     except FallbackError:
         ...
     return await make_query_text(player)

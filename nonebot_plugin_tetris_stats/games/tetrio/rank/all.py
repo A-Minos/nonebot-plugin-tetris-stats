@@ -1,5 +1,5 @@
 from arclet.alconna import Arg
-from nonebot_plugin_alconna import Option, Subcommand, UniMessage
+from nonebot_plugin_alconna import Option, Subcommand
 from nonebot_plugin_orm import get_session
 from nonebot_plugin_uninfo import Uninfo
 from nonebot_plugin_uninfo.orm import get_session_persist_id
@@ -10,7 +10,7 @@ from ....db import trigger
 from ....i18n import Lang
 from ....utils.lang import get_lang
 from ....utils.metrics import get_metrics
-from ....utils.render import render_image
+from ....utils.render import render_image, screenshot_message
 from ....utils.render.schemas.v1.tetrio.rank import Data as DataV1
 from ....utils.render.schemas.v1.tetrio.rank import ItemData as ItemDataV1
 from ....utils.render.schemas.v2.tetrio.rank import AverageData as AverageDataV2
@@ -55,9 +55,9 @@ async def _(user: User, event_session: Uninfo, template: Template | None = None)
 
         match template:
             case 'v1' | None:
-                await UniMessage.image(raw=await make_image_v1(latest_data, compare_data)).finish()
+                await screenshot_message(await make_image_v1(latest_data, compare_data)).finish()
             case 'v2':
-                await UniMessage.image(raw=await make_image_v2(latest_data, compare_data)).finish()
+                await screenshot_message(await make_image_v2(latest_data, compare_data)).finish()
 
 
 _RANK_ORDER_INDEX = {

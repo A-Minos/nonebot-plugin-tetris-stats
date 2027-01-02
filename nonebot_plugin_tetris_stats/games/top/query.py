@@ -16,7 +16,7 @@ from ...i18n import Lang
 from ...utils.exception import FallbackError
 from ...utils.lang import get_lang
 from ...utils.metrics import TetrisMetricsBasicWithLPM, get_metrics
-from ...utils.render import render_image
+from ...utils.render import render_image, screenshot_message
 from ...utils.render.avatar import get_avatar
 from ...utils.render.schemas.base import People, Trending
 from ...utils.render.schemas.v1.top.info import Data as InfoData
@@ -197,7 +197,7 @@ def make_query_text(profile: UserProfile) -> UniMessage:
 
 async def make_query_result(profile: UserProfile, compare: UserProfile | None) -> UniMessage:
     try:
-        return UniMessage.image(raw=await make_query_image(profile, compare))
+        return screenshot_message(await make_query_image(profile, compare))
     except FallbackError:
         ...
     return make_query_text(profile)

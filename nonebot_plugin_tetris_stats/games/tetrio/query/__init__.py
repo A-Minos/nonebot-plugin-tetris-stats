@@ -14,6 +14,7 @@ from ....db import query_bind_info, resolve_compare_delta, trigger
 from ....i18n import Lang
 from ....utils.duration import parse_duration
 from ....utils.exception import CommandFailedError, FallbackError
+from ....utils.render import screenshot_message
 from ....utils.typedefs import Me
 from ... import add_block_handlers, alc, assign
 from .. import command
@@ -69,12 +70,12 @@ add_block_handlers(assign('TETRIO.query'))
 
 async def make_query_result(player: Player, template: Template | None, compare_delta: timedelta) -> UniMessage:
     if template == 'v2':
-        return UniMessage.image(raw=await make_query_image_v2(player))
+        return screenshot_message(await make_query_image_v2(player))
 
     try:
-        return UniMessage.image(raw=await make_query_image_v1(player, compare_delta))
+        return screenshot_message(await make_query_image_v1(player, compare_delta))
     except FallbackError:
-        result = UniMessage.image(raw=await make_query_image_v2(player))
+        result = screenshot_message(await make_query_image_v2(player))
         if template == 'v1':
             return result + UniMessage.i18n(Lang.interaction.warning.tetrio_v1_fallback)
         return result
