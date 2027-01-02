@@ -19,6 +19,16 @@ class TETRIOPlayerAlias(MappedAsDataclass, Model):
     uid: Mapped[str] = mapped_column(String(24), index=True)
 
 
+class TETRIOAliasNomination(MappedAsDataclass, Model):
+    __tablename__ = 'nb_t_io_alias_nomination'
+    # 审核人可能拿着旧列表操作。已用过的编号不能分配给新的提名。
+    __table_args__ = {'sqlite_autoincrement': True}  # noqa: RUF012
+
+    id: Mapped[int] = mapped_column(init=False, primary_key=True)
+    alias: Mapped[str] = mapped_column(Text, unique=True)
+    uid: Mapped[str] = mapped_column(String(24))
+
+
 class TETRIODisplayMask(MappedAsDataclass, Model):
     __tablename__ = 'nb_t_io_mask'
 

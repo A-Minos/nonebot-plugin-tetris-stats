@@ -6,6 +6,14 @@
     "reserved_character": "Aliases cannot contain ~.",
     "add_account_usage": "Use a TETR.IO username or UID, not an @mention. Usage: ioalias add <alias> <TETR.IO username or UID>",
     "list_usage": "Usage: ioalias list <TETR.IO username or alias>",
+    "nominate_exists": "This alias is already in use.",
+    "nominate_pending": "This exact alias is already pending review.",
+    "nominated": "Alias nomination #{id} submitted.",
+    "pending_empty": "No pending alias nominations.",
+    "approve_missing": "No pending nomination matches both this number and exact alias.",
+    "nomination_missing": "No pending nomination with this number.",
+    "nomination_approved": "Alias nomination #{id} approved.",
+    "nomination_rejected": "Alias nomination #{id} rejected.",
     "saved": "Alias saved.",
     "removed": "Removed {alias}.",
     "remove_many_deleted": "Aliases removed ({deleted}):\n{aliases}",
@@ -142,6 +150,18 @@
         },
         "list": {
           "description": "List a player's shared aliases by alias, TETR.IO username, or UID; prefix with ~ to skip alias matching"
+        },
+        "nominate": {
+          "description": "Nominate an exact alias for a TETR.IO username or UID."
+        },
+        "pending": {
+          "description": "Show the oldest pending alias nominations (up to 8)."
+        },
+        "approve": {
+          "description": "Approve by nomination number and the exact alias."
+        },
+        "reject": {
+          "description": "Reject an alias nomination by number."
         }
       },
       "bind": {

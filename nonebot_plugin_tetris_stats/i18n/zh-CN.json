@@ -6,6 +6,14 @@
     "reserved_character": "别名不能包含 ~。",
     "add_account_usage": "请填写 TETR.IO 用户名或 UID，不要 @ 群成员。用法：ioalias add <别名> <TETR.IO 用户名或 UID>",
     "list_usage": "用法：ioalias list <TETR.IO 用户名或别名>",
+    "nominate_exists": "这个别名已经在用。",
+    "nominate_pending": "这个别名已有待审提名。",
+    "nominated": "已提交别名提名 #{id}。",
+    "pending_empty": "没有待审的别名提名。",
+    "approve_missing": "没有编号和完整别名均匹配的待审提名。",
+    "nomination_missing": "没有这个编号的待审提名。",
+    "nomination_approved": "已批准别名提名 #{id}。",
+    "nomination_rejected": "已驳回别名提名 #{id}。",
     "saved": "已保存别名。",
     "removed": "已删除 {alias}。",
     "remove_many_deleted": "已删除 {deleted} 个别名：\n{aliases}",
@@ -142,6 +150,18 @@
         },
         "list": {
           "description": "按别名、TETR.IO 用户名或 UID 列出玩家的共用别名；加 ~ 前缀可跳过别名"
+        },
+        "nominate": {
+          "description": "为 TETR.IO 用户名或 UID 提名别名。"
+        },
+        "pending": {
+          "description": "查看最早的待审别名提名（最多 8 条）。"
+        },
+        "approve": {
+          "description": "按编号和完整别名批准提名。"
+        },
+        "reject": {
+          "description": "按编号驳回别名提名。"
         }
       },
       "bind": {
