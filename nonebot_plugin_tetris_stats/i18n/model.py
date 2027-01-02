@@ -4,6 +4,22 @@
 from tarina.lang.model import LangItem, LangModel
 
 
+class PlayerGroup:
+    not_found: LangItem = LangItem('player_group', 'not_found')
+    exists: LangItem = LangItem('player_group', 'exists')
+    created: LangItem = LangItem('player_group', 'created')
+    deleted: LangItem = LangItem('player_group', 'deleted')
+    empty: LangItem = LangItem('player_group', 'empty')
+    no_groups: LangItem = LangItem('player_group', 'no_groups')
+    member_exists: LangItem = LangItem('player_group', 'member_exists')
+    member_not_found: LangItem = LangItem('player_group', 'member_not_found')
+    member_added: LangItem = LangItem('player_group', 'member_added')
+    member_removed: LangItem = LangItem('player_group', 'member_removed')
+    missing_entries: LangItem = LangItem('player_group', 'missing_entries')
+    roster: LangItem = LangItem('player_group', 'roster')
+    page_out_of_range: LangItem = LangItem('player_group', 'page_out_of_range')
+
+
 class Alias:
     not_found: LangItem = LangItem('alias', 'not_found')
     conflict: LangItem = LangItem('alias', 'conflict')
@@ -180,6 +196,50 @@ class CommandTetrioAlias:
     add = CommandTetrioAliasAdd
     remove = CommandTetrioAliasRemove
     list = CommandTetrioAliasList
+
+
+class CommandTetrioGroupList:
+    description: LangItem = LangItem('command', 'tetrio.group.list.description')
+
+
+class CommandTetrioGroupShowOptionsPage:
+    help: LangItem = LangItem('command', 'tetrio.group.show.options.page.help')
+
+
+class CommandTetrioGroupShowOptions:
+    page = CommandTetrioGroupShowOptionsPage
+
+
+class CommandTetrioGroupShow:
+    description: LangItem = LangItem('command', 'tetrio.group.show.description')
+    options = CommandTetrioGroupShowOptions
+
+
+class CommandTetrioGroupCreate:
+    description: LangItem = LangItem('command', 'tetrio.group.create.description')
+
+
+class CommandTetrioGroupDelete:
+    description: LangItem = LangItem('command', 'tetrio.group.delete.description')
+
+
+class CommandTetrioGroupAdd:
+    description: LangItem = LangItem('command', 'tetrio.group.add.description')
+
+
+class CommandTetrioGroupRemove:
+    description: LangItem = LangItem('command', 'tetrio.group.remove.description')
+
+
+class CommandTetrioGroup:
+    description: LangItem = LangItem('command', 'tetrio.group.description')
+    shortcut: LangItem = LangItem('command', 'tetrio.group.shortcut')
+    list = CommandTetrioGroupList
+    show = CommandTetrioGroupShow
+    create = CommandTetrioGroupCreate
+    delete = CommandTetrioGroupDelete
+    add = CommandTetrioGroupAdd
+    remove = CommandTetrioGroupRemove
 
 
 class CommandTetrioBindArgsAccount:
@@ -487,6 +547,7 @@ class CommandTetrioMask:
 class CommandTetrio:
     description: LangItem = LangItem('command', 'tetrio.description')
     alias = CommandTetrioAlias
+    group = CommandTetrioGroup
     bind = CommandTetrioBind
     config = CommandTetrioConfig
     list = CommandTetrioList
@@ -670,6 +731,7 @@ class Command:
 
 
 class Lang(LangModel):
+    player_group = PlayerGroup
     alias = Alias
     interaction = Interaction
     error = Error

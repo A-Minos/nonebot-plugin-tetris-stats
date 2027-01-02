@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Annotated
 
 from arclet.alconna import Arg
@@ -97,41 +98,43 @@ async def _(  # noqa: PLR0913, PLR0917
                         country=country,
                     ),
                 )
-        await UniMessage.image(
-            raw=await render_image(
-                List(
-                    show_index=True,
-                    data=[
-                        Data(
-                            user=User(
-                                id=entry.id,
-                                name=entry.username.upper(),
-                                avatar=f'https://tetr.io/user-content/avatars/{entry.id}.jpg',
-                                country=entry.country,
-                                xp=entry.xp,
-                            ),
-                            tetra_league=TetraLeague(
-                                rank=entry.rank,
-                                tr=round(entry.tr, 2),
-                                glicko=round(entry.glicko, 2),
-                                rd=round(entry.rd, 2),
-                                decaying=entry.decaying,
-                                pps=(
-                                    metrics := get_metrics(
-                                        pps=entry.pps,
-                                        apm=entry.apm,
-                                        vs=entry.vs,
-                                    )
-                                ).pps,
-                                apm=metrics.apm,
-                                apl=metrics.apl,
-                                vs=metrics.vs,
-                                adpl=metrics.adpl,
-                            ),
-                        )
-                        for entry in players
-                    ],
-                    lang=get_lang(),
-                ),
-            )
-        ).finish()
+        await UniMessage.image(raw=await render_league_list(players)).finish()
+
+
+async def render_league_list(players: Sequence[LeagueListEntry]) -> bytes:
+    return await render_image(
+        List(
+            show_index=True,
+            data=[
+                Data(
+                    user=User(
+                        id=entry.id,
+                        name=entry.username.upper(),
+                        avatar=f'https://tetr.io/user-content/avatars/{entry.id}.jpg',
+                        country=entry.country,
+                        xp=entry.xp,
+                    ),
+                    tetra_league=TetraLeague(
+                        rank=entry.rank,
+                        tr=round(entry.tr, 2),
+                        glicko=round(entry.glicko, 2),
+                        rd=round(entry.rd, 2),
+                        decaying=entry.decaying,
+                        pps=(
+                            metrics := get_metrics(
+                                pps=entry.pps,
+                                apm=entry.apm,
+                                vs=entry.vs,
+                            )
+                        ).pps,
+                        apm=metrics.apm,
+                        apl=metrics.apl,
+                        vs=metrics.vs,
+                        adpl=metrics.adpl,
+                    ),
+                )
+                for entry in players
+            ],
+            lang=get_lang(),
+        ),
+    )
