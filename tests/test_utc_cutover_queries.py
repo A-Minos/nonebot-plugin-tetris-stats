@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, UTC
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -158,7 +159,13 @@ def make_tos_user_info(*, rating_now: str, when: datetime) -> Any:
     )
 
 
-def make_tetrio_historical_data(*, cache_time: datetime) -> Any:
+def make_tetrio_historical_data(
+    *,
+    cache_time: datetime,
+    pps: float = 2.0,
+    apm: float = 40.0,
+    vs: float = 80.0,
+) -> Any:
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.base import Cache
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.summaries.league import (
         LeagueSuccessModel,
@@ -181,9 +188,9 @@ def make_tetrio_historical_data(*, cache_time: datetime) -> Any:
             rank='s',
             bestrank='s',
             standing=100,
-            apm=40.0,
-            pps=2.0,
-            vs=80.0,
+            apm=apm,
+            pps=pps,
+            vs=vs,
             standing_local=10,
             prev_rank='a',
             prev_at=12000,
@@ -195,7 +202,13 @@ def make_tetrio_historical_data(*, cache_time: datetime) -> Any:
     )
 
 
-def make_tetrio_leaderboard_data(*, cache_time: datetime) -> Any:
+def make_tetrio_leaderboard_data(
+    *,
+    cache_time: datetime,
+    pps: float = 2.0,
+    apm: float = 40.0,
+    vs: float = 80.0,
+) -> Any:
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.base import ArCounts, Cache, P
     from nonebot_plugin_tetris_stats.games.tetrio.api.schemas.leaderboards.by import Data, Entry, League, BySuccessModel
 
@@ -228,14 +241,74 @@ def make_tetrio_leaderboard_data(*, cache_time: datetime) -> Any:
                         glicko=1500.0,
                         rd=50.0,
                         decaying=False,
-                        pps=2.0,
-                        apm=40.0,
-                        vs=80.0,
+                        pps=pps,
+                        apm=apm,
+                        vs=vs,
                     ),
                 )
             ]
         ),
     )
+
+
+async def seed_tetrio_historical_records(
+    session: AsyncSession,
+    models: dict[str, Any],
+    records: list[tuple[datetime, float, float, float]],
+    *,
+    user_unique_identifier: str = 'alice',
+) -> None:
+    session.add_all(
+        [
+            models['TETRIOHistoricalData'](
+                user_unique_identifier=user_unique_identifier,
+                api_type='league',
+                data=make_tetrio_historical_data(cache_time=record_time, pps=pps, apm=apm, vs=vs),
+                update_time=record_time,
+            )
+            for record_time, pps, apm, vs in records
+        ]
+    )
+    await session.flush()
+
+    stats = models['TETRIOLeagueStats'](raw=[], fields=[], update_time=records[0][0])
+    session.add(stats)
+    await session.flush()
+    uid = models['TETRIOUserUniqueIdentifier'](user_unique_identifier=user_unique_identifier)
+    session.add(uid)
+    await session.flush()
+
+    league_historicals = [
+        models['TETRIOLeagueHistorical'](
+            request_id=UUID(int=idx),
+            data=make_tetrio_leaderboard_data(cache_time=record_time, pps=pps, apm=apm, vs=vs),
+            update_time=record_time,
+            stats=stats,
+        )
+        for idx, (record_time, pps, apm, vs) in enumerate(records, start=1)
+    ]
+    session.add_all(league_historicals)
+    await session.flush()
+    session.add_all(
+        [
+            models['TETRIOLeagueUserMap'](stats_id=stats.id, uid_id=uid.id, hist_id=hist.id, entry_index=0)
+            for hist in league_historicals
+        ]
+    )
+    await session.commit()
+
+
+def assert_tetrio_snapshot(
+    snapshot: Any,
+    expected_metrics: tuple[float, float, float],
+    expected_delta: timedelta,
+) -> None:
+    expected_pps, expected_apm, expected_vs = expected_metrics
+    assert snapshot is not None  # noqa: S101
+    assert snapshot.metrics.pps == expected_pps  # noqa: S101
+    assert snapshot.metrics.apm == expected_apm  # noqa: S101
+    assert snapshot.metrics.vs == expected_vs  # noqa: S101
+    assert snapshot.delta == expected_delta  # noqa: S101
 
 
 @pytest.mark.asyncio
@@ -399,6 +472,228 @@ async def test_tetrio_nearest_historical_accepts_aware_utc(
     assert league_historical is not None  # noqa: S101
     assert league_historical.metrics.apm == 40.0  # noqa: S101
     assert league_historical.delta == timedelta(minutes=2)  # noqa: S101
+
+
+@pytest.mark.asyncio
+async def test_tetrio_nearest_historical_tiebreak_and_offsets(
+    utc_sessionmaker: tuple[async_sessionmaker[AsyncSession], dict[str, Any]],
+) -> None:
+    sessionmaker, models = utc_sessionmaker
+    from nonebot_plugin_tetris_stats.games.tetrio.query.v1 import get_nearest_historical, get_nearest_league_historical
+
+    base_time = datetime(2026, 3, 8, 12, 0, tzinfo=UTC)
+    earlier_metrics = (1.8, 36.0, 72.0)
+    later_metrics = (2.4, 48.0, 96.0)
+
+    async with sessionmaker() as session:
+        await seed_tetrio_historical_records(
+            session,
+            models,
+            [
+                (base_time - timedelta(hours=1), *earlier_metrics),
+                (base_time + timedelta(hours=1), *later_metrics),
+            ],
+        )
+
+        # 等距查询 (UTC 与 +08:00 aware) 均优先返回较早记录
+        for query_time in (base_time, base_time.astimezone(ZoneInfo('Asia/Shanghai'))):
+            assert_tetrio_snapshot(
+                await get_nearest_historical(session, 'alice', query_time),
+                earlier_metrics,
+                timedelta(hours=1),
+            )
+            assert_tetrio_snapshot(
+                await get_nearest_league_historical(session, 'alice', query_time),
+                earlier_metrics,
+                timedelta(hours=1),
+            )
+
+        # 偏左更近较早记录
+        left_target = base_time - timedelta(seconds=1)
+        assert_tetrio_snapshot(
+            await get_nearest_historical(session, 'alice', left_target),
+            earlier_metrics,
+            timedelta(minutes=59, seconds=59),
+        )
+        assert_tetrio_snapshot(
+            await get_nearest_league_historical(session, 'alice', left_target),
+            earlier_metrics,
+            timedelta(minutes=59, seconds=59),
+        )
+
+        # 偏右更近较晚记录
+        right_target = base_time + timedelta(seconds=1)
+        assert_tetrio_snapshot(
+            await get_nearest_historical(session, 'alice', right_target),
+            later_metrics,
+            timedelta(minutes=59, seconds=59),
+        )
+        assert_tetrio_snapshot(
+            await get_nearest_league_historical(session, 'alice', right_target),
+            later_metrics,
+            timedelta(minutes=59, seconds=59),
+        )
+
+
+@pytest.mark.asyncio
+async def test_tetrio_nearest_historical_exact_timestamp_match(
+    utc_sessionmaker: tuple[async_sessionmaker[AsyncSession], dict[str, Any]],
+) -> None:
+    sessionmaker, models = utc_sessionmaker
+    from nonebot_plugin_tetris_stats.games.tetrio.query.v1 import get_nearest_historical, get_nearest_league_historical
+
+    target_time = datetime(2026, 3, 8, 12, 0, tzinfo=UTC)
+    exact_metrics = (3.0, 60.0, 120.0)
+
+    async with sessionmaker() as session:
+        await seed_tetrio_historical_records(
+            session,
+            models,
+            [
+                (target_time - timedelta(hours=1), 1.8, 36.0, 72.0),
+                (target_time, *exact_metrics),
+                (target_time + timedelta(hours=1), 2.4, 48.0, 96.0),
+            ],
+        )
+
+        assert_tetrio_snapshot(
+            await get_nearest_historical(session, 'alice', target_time),
+            exact_metrics,
+            timedelta(0),
+        )
+        assert_tetrio_snapshot(
+            await get_nearest_league_historical(session, 'alice', target_time),
+            exact_metrics,
+            timedelta(0),
+        )
+
+
+@pytest.mark.asyncio
+async def test_tetrio_nearest_historical_only_before_record(
+    utc_sessionmaker: tuple[async_sessionmaker[AsyncSession], dict[str, Any]],
+) -> None:
+    sessionmaker, models = utc_sessionmaker
+    from nonebot_plugin_tetris_stats.games.tetrio.query.v1 import get_nearest_historical, get_nearest_league_historical
+
+    target_time = datetime(2026, 3, 8, 12, 0, tzinfo=UTC)
+    earlier_metrics = (1.8, 36.0, 72.0)
+
+    async with sessionmaker() as session:
+        await seed_tetrio_historical_records(
+            session,
+            models,
+            [(target_time - timedelta(minutes=10), *earlier_metrics)],
+        )
+
+        assert_tetrio_snapshot(
+            await get_nearest_historical(session, 'alice', target_time),
+            earlier_metrics,
+            timedelta(minutes=10),
+        )
+        assert_tetrio_snapshot(
+            await get_nearest_league_historical(session, 'alice', target_time),
+            earlier_metrics,
+            timedelta(minutes=10),
+        )
+
+
+@pytest.mark.asyncio
+async def test_tetrio_nearest_historical_only_after_record(
+    utc_sessionmaker: tuple[async_sessionmaker[AsyncSession], dict[str, Any]],
+) -> None:
+    sessionmaker, models = utc_sessionmaker
+    from nonebot_plugin_tetris_stats.games.tetrio.query.v1 import get_nearest_historical, get_nearest_league_historical
+
+    target_time = datetime(2026, 3, 8, 12, 0, tzinfo=UTC)
+    later_metrics = (2.4, 48.0, 96.0)
+
+    async with sessionmaker() as session:
+        await seed_tetrio_historical_records(
+            session,
+            models,
+            [(target_time + timedelta(minutes=15), *later_metrics)],
+        )
+
+        assert_tetrio_snapshot(
+            await get_nearest_historical(session, 'alice', target_time),
+            later_metrics,
+            timedelta(minutes=15),
+        )
+        assert_tetrio_snapshot(
+            await get_nearest_league_historical(session, 'alice', target_time),
+            later_metrics,
+            timedelta(minutes=15),
+        )
+
+
+@pytest.mark.asyncio
+async def test_tetrio_nearest_historical_empty_records(
+    utc_sessionmaker: tuple[async_sessionmaker[AsyncSession], dict[str, Any]],
+) -> None:
+    sessionmaker, models = utc_sessionmaker
+    from nonebot_plugin_tetris_stats.games.tetrio.query.v1 import get_nearest_historical, get_nearest_league_historical
+
+    target_time = datetime(2026, 3, 8, 12, 0, tzinfo=UTC)
+
+    async with sessionmaker() as session:
+        assert await get_nearest_historical(session, 'alice', target_time) is None  # noqa: S101
+        assert await get_nearest_league_historical(session, 'alice', target_time) is None  # noqa: S101
+
+        session.add(models['TETRIOUserUniqueIdentifier'](user_unique_identifier='alice'))
+        await session.commit()
+
+        assert await get_nearest_league_historical(session, 'alice', target_time) is None  # noqa: S101
+
+
+@pytest.mark.asyncio
+async def test_tetrio_get_trends_equidistant_tiebreak(
+    utc_sessionmaker: tuple[async_sessionmaker[AsyncSession], dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sessionmaker, models = utc_sessionmaker
+    import nonebot_plugin_tetris_stats.games.tetrio.query.v1 as tetrio_v1
+    from nonebot_plugin_tetris_stats.utils.render.schemas.base import Trending
+
+    base_time = datetime(2026, 3, 8, 12, 0, tzinfo=UTC)
+    current_league = make_tetrio_historical_data(
+        cache_time=base_time + timedelta(days=1),
+        pps=2.0,
+        apm=40.0,
+        vs=80.0,
+    )
+
+    class DummyPlayer:
+        @property
+        async def league(self) -> Any:
+            return current_league
+
+        @property
+        async def user(self) -> Any:
+            return SimpleNamespace(unique_identifier='alice')
+
+    @asynccontextmanager
+    async def fake_get_session() -> AsyncIterator[AsyncSession]:
+        async with sessionmaker() as session:
+            yield session
+
+    monkeypatch.setattr(tetrio_v1, 'get_session', fake_get_session)
+
+    async with sessionmaker() as session:
+        await seed_tetrio_historical_records(
+            session,
+            models,
+            [
+                (base_time - timedelta(hours=1), 1.8, 36.0, 72.0),
+                (base_time + timedelta(hours=1), 2.4, 48.0, 96.0),
+            ],
+        )
+
+    player: Any = DummyPlayer()
+    trends = await tetrio_v1.get_trends(player, timedelta(days=1))
+
+    assert trends.pps == Trending.UP  # noqa: S101
+    assert trends.apm == Trending.UP  # noqa: S101
+    assert trends.adpm == Trending.UP  # noqa: S101
 
 
 @pytest.mark.asyncio

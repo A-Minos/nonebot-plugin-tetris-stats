@@ -66,14 +66,11 @@ async def get_nearest_historical(
     if not candidates:
         return None
 
-    delta_seconds, selected = min(
-        (
-            abs((target_time - i.update_time).total_seconds()),
-            i,
-        )
-        for i in candidates
+    selected = min(
+        candidates,
+        key=lambda item: (abs(target_time - item.update_time), item.update_time),
     )
-    delta = timedelta(seconds=delta_seconds)
+    delta = abs(target_time - selected.update_time)
 
     if not isinstance(selected.data, LeagueSuccessModel) or not isinstance(
         selected.data.data, RatedData | NeverRatedData
@@ -153,14 +150,11 @@ async def get_nearest_league_historical(
     candidates = [i for i in (before, after) if i is not None]
     if not candidates:
         return None
-    delta_seconds, selected = min(
-        (
-            abs((target_time - i[1]).total_seconds()),
-            i[0],
-        )
-        for i in candidates
+    selected, selected_time = min(
+        candidates,
+        key=lambda item: (abs(target_time - item[1]), item[1]),
     )
-    delta = timedelta(seconds=delta_seconds)
+    delta = abs(target_time - selected_time)
 
     historical = await session.get(TETRIOLeagueHistorical, selected.hist_id)
     if historical is None or not isinstance(
