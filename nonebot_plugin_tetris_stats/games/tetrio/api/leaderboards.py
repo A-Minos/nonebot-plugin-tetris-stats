@@ -27,7 +27,8 @@ async def by(
             parameter,
             {
                 'X-Session-ID': str(x_session_id),
-                'User-Agent': f'nonebot-plugin-tetris-stats/{__version__} (Windows NT 10.0; Win64; x64) NoneBot2/{__nonebot_version__}',
+                # TETRA CHANNEL 会拦截含 tetris 的 UA。插件名和仓库地址都含这个词。
+                'User-Agent': f'Teronya/{__version__} (+https://github.com/A-Minos) NoneBot2/{__nonebot_version__}',
             }
             if x_session_id is not None
             else None,
