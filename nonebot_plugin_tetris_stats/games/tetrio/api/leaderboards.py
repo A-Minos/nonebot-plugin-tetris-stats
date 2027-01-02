@@ -28,9 +28,7 @@ async def by(
             {
                 'X-Session-ID': str(x_session_id),
                 # TETRA CHANNEL 会拦截含 tetris 的 UA。插件名和仓库地址都含这个词。
-                'User-Agent': (
-                    f'NoneBot-RankStats/{__version__} (+https://github.com/shoucandanghehe) NoneBot2/{__nonebot_version__}'
-                ),
+                'User-Agent': f'Teronya/{__version__} (+https://github.com/A-Minos) NoneBot2/{__nonebot_version__}',
             }
             if x_session_id is not None
             else None,
